@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from "./config.js";
 import { TEMAS, temaDeHoy, bannerDeHoy, aplicarTema } from "./temas.js";
 import { signoDe, horoscopoHoy } from "./horoscopo.js";
 import { calcular, nuevos } from "./logros.js";
+import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe } from "./efectos.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
 const app = document.getElementById("app");
@@ -30,6 +31,7 @@ function vibrar(p = 12) { try { navigator.vibrate?.(p); } catch (_) {} }
 
 // ================= Arranque =================
 async function iniciar() {
+  splash();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   aplicarTema(localStorage.getItem("np-tema") || temaDeHoy(null));
   const { data: { session } } = await sb.auth.getSession();
@@ -208,6 +210,8 @@ async function pantallaChat() {
   await cargarMensajes();
   conectarTiempoReal();
   actualizarContador();
+  pintarFondo();
+  recuerdo();
   const lista = $("#lista");
   lista.addEventListener("scroll", () => { if (lista.scrollTop < 80) cargarViejos(); }, { passive: true });
   $("#mas").onclick = cargarViejos;
@@ -296,6 +300,7 @@ function nombreDe(id) { const p = perfiles.find((x) => x.id === id); return p ? 
 function nodoMensaje(m) {
   const mia = m.autor === yo.id;
   const fila = h(`<div class="fila ${mia ? "mia" : ""}" data-id="${m.id}"></div>`);
+  const quien = perfiles.find((p) => p.id === m.autor)?.usuario || "";
   let clases = `burbuja ${mia ? "mia" : ""}`, cont = "";
   if (m.borrado) { clases += " borrado"; cont = `<span class="txt">🚫 Mensaje eliminado</span>`; }
   else {
@@ -315,7 +320,8 @@ function nodoMensaje(m) {
       else { clases += " solo-emoji"; cont += `<span class="txt" style="font-size:4.2rem">${esc(m.texto)}</span>`; }
     }
   }
-  const tilde = mia && !m.borrado ? `<span class="tilde ${m.leido ? "leido" : ""}">${m.leido ? "✓✓" : "✓"}</span>` : "";
+  if (!/solo-emoji|es-sticker/.test(clases)) clases += ` de-${quien}`;
+  const tilde = mia && !m.borrado ? `<span class="tilde ${m.leido ? "leido" : ""}">${m.leido ? "🌹🌹" : "✓"}</span>` : "";
   const b = h(`<div class="${clases}">${cont}<div class="pie">${horaDe(m.creado)}${tilde}</div></div>`);
   fila.append(b);
   const rs = reacs.get(m.id);
@@ -495,7 +501,12 @@ function armarCompositor() {
   $("#b-adj").onclick = () => $("#f-gal").click();
   $("#b-cam").onclick = () => $("#f-cam").click();
   $("#b-st").onclick = hojaStickers;
-  $("#b-beso").onclick = () => { vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); };
+  const beso = $("#b-beso");
+  let tBeso = null, fueLatido = false;
+  beso.addEventListener("pointerdown", () => { fueLatido = false; tBeso = setTimeout(() => { fueLatido = true; mandarLatido(); }, 550); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => beso.addEventListener(ev, () => clearTimeout(tBeso)));
+  beso.addEventListener("contextmenu", (e) => e.preventDefault());
+  beso.onclick = () => { if (fueLatido) return; vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); };
   const alElegir = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await enviarArchivo(f); };
   $("#f-gal").onchange = alElegir; $("#f-cam").onchange = alElegir;
 }
@@ -507,6 +518,7 @@ async function enviar(datos) {
   if (error) { toast("No se pudo enviar 😕"); return null; }
   if (!msgs.has(data.id)) { msgs.set(data.id, data); agregarAlFinal(data); }
   actualizarContador();
+  if (data.tipo === "texto") efectoPorTexto(data.texto);
   sb.functions.invoke("notificar", { body: { mensaje_id: data.id } }).catch(() => {});
   return data;
 }
@@ -663,7 +675,7 @@ function conectarTiempoReal() {
       if (eventType === "INSERT") {
         if (msgs.has(n.id)) return;
         msgs.set(n.id, n); agregarAlFinal(n); actualizarContador();
-        if (n.autor !== yo.id) { otroEscribiendo = 0; actualizarEstado(); marcarLeidos(); if (!document.hidden) sonarLlegada(); }
+        if (n.autor !== yo.id) { otroEscribiendo = 0; actualizarEstado(); marcarLeidos(); if (!document.hidden) { sonarLlegada(); if (n.tipo === "texto") efectoPorTexto(n.texto); } }
       } else if (eventType === "UPDATE") {
         msgs.has(n.id) && (msgs.set(n.id, n), refrescarNodo(n.id));
       }
@@ -679,13 +691,14 @@ function conectarTiempoReal() {
       if (!n?.id) return;
       const i = perfiles.findIndex((p) => p.id === n.id);
       i >= 0 ? (perfiles[i] = n) : perfiles.push(n);
-      if (n.id !== yo.id) { otro = n; actualizarEstado(); pintarAvatar(); } else yo = n;
+      if (n.id !== yo.id) { otro = n; actualizarEstado(); pintarAvatar(); } else { yo = n; pintarFondo(); }
     })
     .on("presence", { event: "sync" }, () => {
       const st = canal.presenceState();
       otroOnline = Object.keys(st).some((k) => k !== yo.usuario);
       actualizarEstado();
     })
+    .on("broadcast", { event: "latido" }, () => latidoGrande(`${otro ? NOMBRE[otro.usuario] : ""} está pensando en vos`))
     .on("broadcast", { event: "escribiendo" }, () => {
       otroEscribiendo = Date.now(); actualizarEstado();
       setTimeout(actualizarEstado, 3200);
@@ -722,6 +735,7 @@ document.addEventListener("visibilitychange", async () => {
   else { canal?.track({ desde: Date.now() }); await sincronizar(); marcarLeidos(); }
 });
 setInterval(() => { if (!document.hidden) marcarUltimaVez(); }, 60000);
+setInterval(() => { if (yo && $("#lista")) aplicarTema(temaActual()); }, 10 * 60000);
 
 async function sincronizar() {
   const { data } = await sb.from("mensajes").select("*").order("creado", { ascending: false }).limit(50);
@@ -735,9 +749,9 @@ async function actualizarContador() {
   const el = $("#contador"); if (!el) return;
   const { data: est } = await sb.rpc("estadisticas");
   const r = calcular(est);
-  if (!r.total) { el.textContent = "💞 Nuestro planeta está por nacer"; return; }
+  if (!r.total) { el.innerHTML = `${planetaSVG(r)}<span>Nuestro planeta está por nacer</span>`; return; }
   const dias = r.desde;
-  el.textContent = (dias === 0 ? "💞 Hoy empezó nuestro planeta" : `💞 ${dias} ${dias === 1 ? "día" : "días"} juntos acá`) + (r.racha ? ` · 🔥 ${r.racha}` : "") + "  🏆";
+  el.innerHTML = `${planetaSVG(r)}<span>${dias === 0 ? "Hoy empezó nuestro planeta" : `${dias} ${dias === 1 ? "día" : "días"} juntos acá`}${r.racha ? ` · 🔥 ${r.racha}` : ""}</span>`;
   nuevos(r, yo.usuario).forEach((l, i) => setTimeout(() => festejarLogro(l), 600 + i * 2600));
 }
 function festejarLogro(l) {
@@ -754,7 +768,10 @@ async function pantallaLogros() {
   const { data: est } = await sb.rpc("estadisticas");
   const r = calcular(est);
   const lg = $("#lg", el);
+  const pet = petalosDe(r.racha);
   lg.innerHTML = `
+    <div class="planeta-cont">${planetaSVG(r, true)}
+      <p class="sub">${pet ? `Su rosa tiene ${pet} pétalos abiertos. Cada 2 días de racha se abren 2 más, hasta 12.` : "La rosa está cerrada: hablen hoy los dos para que vuelva a abrirse."} Cada día que hablan suma una estrella${r.logros.filter((l) => l.ok).length >= 4 ? ", y la panda ya vive en el planeta" : ". Con 4 logros llega la panda"}.</p></div>
     <div class="stats">
       <div><b>${r.racha}</b><small>🔥 racha actual</small></div>
       <div><b>${r.mejor}</b><small>⭐ mejor racha</small></div>
@@ -778,6 +795,116 @@ function sonarLlegada() {
       o.connect(g).connect(actxDing.destination); o.start(t + i * .09); o.stop(t + i * .09 + .3);
     });
   } catch (_) {}
+}
+
+// ================= Latido =================
+let ultimoLatido = 0;
+function mandarLatido() {
+  if (Date.now() - ultimoLatido < 4000) return;
+  ultimoLatido = Date.now();
+  latidoGrande("Le mandaste un latido");
+  canal?.send({ type: "broadcast", event: "latido", payload: {} });
+  if (!otroOnline) sb.functions.invoke("notificar", { body: { latido: true } }).catch(() => {});
+}
+
+// ================= Fondo del chat =================
+function pintarFondo() {
+  const f = $("#fondo-foto"); if (!f) return;
+  if (!yo?.fondo) { f.classList.remove("ver"); return; }
+  urlFirmada(yo.fondo).then((u) => { if (u) { f.style.backgroundImage = `url("${u}")`; f.classList.add("ver"); } });
+}
+function hojaFondo() {
+  const el = hoja(`<h3>🖼️ Fondo del chat</h3><p class="sub" style="margin:0 4px 10px">Elegí una foto: queda suave y difuminada detrás del chat. Solo cambia en tu celu (ella elige el suyo).</p><div class="opciones">
+    <button data-a="elegir">📷 Elegir una foto</button>${yo.fondo ? `<button data-a="quitar">✕ Quitar el fondo</button>` : ""}</div>`);
+  el.querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
+    el.remove();
+    if (b.dataset.a === "quitar") {
+      const viejo = yo.fondo; await sb.from("perfiles").update({ fondo: null }).eq("id", yo.id); yo.fondo = null; pintarFondo();
+      if (viejo) sb.storage.from("media").remove([viejo]);
+      return;
+    }
+    const inp = h(`<input type="file" accept="image/*" hidden>`); document.body.append(inp);
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.remove(); if (!f) return;
+      toast("Poniendo tu fondo…");
+      try {
+        const { blob } = await comprimirImagen(f, 1280, .8);
+        const path = `fondos/${yo.id}-${Date.now()}.webp`;
+        const { error } = await sb.storage.from("media").upload(path, blob, { contentType: "image/webp" });
+        if (error) throw error;
+        const viejo = yo.fondo;
+        await sb.from("perfiles").update({ fondo: path }).eq("id", yo.id);
+        yo.fondo = path; pintarFondo();
+        if (viejo) sb.storage.from("media").remove([viejo]);
+      } catch (_) { toast("No se pudo poner el fondo"); }
+    };
+    inp.click();
+  });
+}
+
+// ================= Un día como hoy =================
+async function recuerdo() {
+  const hoy = diaClave(new Date());
+  if (localStorage.getItem(`np-recuerdo-${yo.usuario}`) === hoy) return;
+  const [y, m, d] = hoy.split("-").map(Number);
+  const opciones = [{ meses: 12, t: "Hace un año" }, { meses: 6, t: "Hace seis meses" }, { meses: 1, t: "Hace un mes" }];
+  for (const o of opciones) {
+    const f = new Date(Date.UTC(y, m - 1 - o.meses, d));
+    if (f.getUTCDate() !== d) continue;
+    const dia = f.toISOString().slice(0, 10);
+    const { data } = await sb.from("mensajes").select("id,tipo,texto,archivo,autor").eq("borrado", false).in("tipo", ["foto", "texto"])
+      .gte("creado", `${dia}T00:00:00-03:00`).lte("creado", `${dia}T23:59:59-03:00`).limit(60);
+    if (!data?.length) continue;
+    const foto = data.find((x) => x.tipo === "foto");
+    const texto = data.filter((x) => x.tipo === "texto" && (x.texto || "").length > 10).sort((a, b) => b.texto.length - a.texto.length)[0];
+    const elegido = foto || texto; if (!elegido) continue;
+    localStorage.setItem(`np-recuerdo-${yo.usuario}`, hoy);
+    const el = h(`<div class="recuerdo"><div class="r-img"></div><div class="r-txt"><small>📅 ${o.t}</small><span>${foto ? "Mirá esta foto de ese día" : `${esc(nombreDe(texto.autor))}: “${esc(texto.texto.slice(0, 90))}”`}</span></div><button class="icono" aria-label="Cerrar">✕</button></div>`);
+    el.querySelector("button").onclick = () => el.remove();
+    if (foto) urlFirmada(foto.archivo).then((u) => { if (!u) return; const i = el.querySelector(".r-img"); i.style.backgroundImage = `url("${u}")`; i.onclick = () => verMedia(u, "foto"); });
+    else el.querySelector(".r-img").remove();
+    $("#aviso")?.append(el);
+    return;
+  }
+}
+
+// ================= Manual =================
+function pantallaManual() {
+  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="m-x">←</button><b>📖 Cómo se usa</b></div><div class="manual">
+    <h4>💬 Mensajes</h4>
+    <p><b>Mantener apretado</b> un mensaje: reaccionar, responder, copiar, guardar una foto como sticker o borrarlo para los dos.</p>
+    <p><b>Doble toque</b> en un mensaje: le pone ❤️❤️.</p>
+    <p><b>Deslizar a la derecha</b> un mensaje: lo respondés citándolo.</p>
+    <p><b>Tocar una cita</b>: te lleva al mensaje original.</p>
+    <p>Un <b>emoji solo</b> siempre se manda de a dos (un 😘 llega como 😘😘).</p>
+    <h4>🎤 Audios, fotos y videos</h4>
+    <p><b>🎤</b> (cuando no escribiste nada): empieza a grabar. ➤ lo manda, 🗑️ lo descarta. Máximo 5 minutos.</p>
+    <p><b>📎</b>: fotos o videos de la galería (videos hasta 50 MB). <b>📷</b>: sacar una foto en el momento.</p>
+    <p>Las fotos se comprimen solas para ahorrar espacio.</p>
+    <h4>💋 Besos y latidos</h4>
+    <p><b>Tocar 💋</b>: manda dos besos.</p>
+    <p><b>Mantener 💋</b>: manda un latido. Al otro le vibra el celu con dos latidos y le aparece un corazón grande (o un aviso si no tiene la app abierta).</p>
+    <h4>✨ Stickers</h4>
+    <p><b>😊</b> abre los stickers: <b>Panda y Rosa</b>, <b>Emojis</b> (salen dobles) y <b>Nuestros</b>, donde con ➕ hacen stickers con sus fotos. Mantené apretado uno de los suyos para sacarlo.</p>
+    <h4>🌧️ Palabras mágicas</h4>
+    <p>Algunas frases hacen llover cosas en la pantalla de los dos: <b>te amo / te quiero</b> → corazones · <b>buenas noches / a mimir</b> → estrellas · <b>te extraño</b> → pétalos · <b>feliz cumple / navidad / año</b> → confeti · <b>rosa / principito</b> → rosas · <b>panda</b> → pandas.</p>
+    <h4>🪐 Nuestro planeta y logros</h4>
+    <p>Arriba del chat está su planetita. <b>La rosa abre 2 pétalos cada 2 días de racha</b> (hasta 12) y se cierra si un día no hablan los dos. Cada día hablando suma <b>una estrella</b>, y con 4 logros aparece <b>la panda</b>.</p>
+    <p>Tocá el planeta para ver la racha, la mejor racha y todos los <b>logros</b> (todos con metas pares).</p>
+    <h4>🎨 Cómo se ve</h4>
+    <p>Los <b>temas cambian solos</b>: Navidad, Año Nuevo, Reyes, San Valentín y sus cumples. El resto del año el cielo sigue la hora: amanecer, día, atardecer y noche.</p>
+    <p>Los mensajes de Gianna van en <b>rosa</b> y los de Nico en <b>blanco y negro</b>, como la panda. Cuando el otro lee, aparecen <b>🌹🌹</b> en lugar de ✓.</p>
+    <p>Menú ⋮ → <b>Fondo del chat</b>: una foto suya difuminada detrás (cada uno elige el suyo).</p>
+    <h4>📅 Recuerdos</h4>
+    <p>Algunos días, al abrir, aparece una tarjeta de <b>“un día como hoy”</b>: una foto o un mensaje de hace un mes, seis meses o un año.</p>
+    <h4>⋮ Menú</h4>
+    <p>Foto de perfil · Logros · Avisos (activar y probar) · Tema (automático o a mano) · Fondo · Cerrar sesión${yo.usuario === "nico" ? " · <b>Ver la bienvenida de Gianna</b> · <b>Fechas</b> (su cumple, cuando cargue el signo)" : ""}.</p>
+    <p>Arriba: 🖼️ galería de fotos · ✨ horóscopo de hoy de los dos · tocar la foto del otro la agranda.</p>
+    <h4>🔔 Si no llegan los avisos</h4>
+    <p>Menú ⋮ → <b>Activar avisos</b> y aceptar el permiso; después <b>Probar un aviso</b> y minimizar la app. Si la app se ve vieja, cerrala del todo y volvé a abrirla.</p>
+  </div></div>`);
+  document.body.append(el);
+  $("#m-x", el).onclick = () => el.remove();
 }
 
 // ================= Fotos de perfil =================
@@ -884,6 +1011,8 @@ function hojaMenu() {
   const el = hoja(`<h3>Menú</h3><div class="opciones">
     <button data-a="foto">📷 Cambiar mi foto de perfil</button>
     <button data-a="logros">🏆 Logros y rachas</button>
+    <button data-a="fondo">🖼️ Fondo del chat</button>
+    <button data-a="manual">📖 Cómo se usa</button>
     ${pushSoportado() ? `<button data-a="push">🔔 Activar avisos en este celu</button><button data-a="prueba">🧪 Probar un aviso</button>` : ""}
     <button data-a="tema">🎨 Tema: ${TEMAS[temaActual()].emoji} ${TEMAS[temaActual()].nombre}${localStorage.getItem("np-tema") ? " (elegido a mano)" : " (automático)"}</button>
     ${esNico ? `<button data-a="bienv">🌹 Ver la bienvenida de Gianna</button>` : ""}
@@ -896,6 +1025,8 @@ function hojaMenu() {
     if (a === "push") suscribirPush(false);
     if (a === "foto") cambiarFoto();
     if (a === "logros") pantallaLogros();
+    if (a === "fondo") hojaFondo();
+    if (a === "manual") pantallaManual();
     if (a === "prueba") {
       await suscribirPush(true);
       if (Notification.permission !== "granted") return toast("Primero activá los avisos 🔔");

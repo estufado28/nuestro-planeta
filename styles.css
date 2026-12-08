@@ -193,3 +193,54 @@ input,textarea{font:inherit;color:inherit}
 .emojis-reac button{padding:6px 4px;letter-spacing:-2px}
 .reacciones{letter-spacing:-2px}
 .emojis-reac{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;justify-items:center}
+/* ===== Colores propios ===== */
+.burbuja.de-gianna{background:linear-gradient(135deg,#ff5c8a,#c9184a);color:#fff;border:0}
+.burbuja.de-nico{background:#fbfbfb;color:#141414!important;border:2px solid #141414}
+.burbuja.de-nico .cita{background:rgba(0,0,0,.06);border-left-color:#141414}
+.burbuja.de-nico .cita b{color:#c9184a}
+.burbuja.de-nico .audio button{background:rgba(0,0,0,.1)}
+.burbuja.de-gianna .cita{border-left-color:#ffe0e8}
+.tilde.leido{font-size:.58rem;letter-spacing:-1px;opacity:1}
+/* ===== Fondo con foto ===== */
+#fondo-foto{position:fixed;inset:-24px;background-size:cover;background-position:center;filter:blur(7px) brightness(.45) saturate(1.1);z-index:0;opacity:0;transition:opacity .8s;pointer-events:none}
+#fondo-foto.ver{opacity:1}
+/* ===== Cielo según la hora (tema base) ===== */
+body[data-tema=base][data-cielo=amanecer]{--fondo-1:#2a1a3d;--fondo-2:#c3637c;--panel:rgba(42,26,61,.82)}
+body[data-tema=base][data-cielo=dia]{--fondo-1:#173563;--fondo-2:#4a86c8;--panel:rgba(23,53,99,.82)}
+body[data-tema=base][data-cielo=atardecer]{--fondo-1:#26143d;--fondo-2:#d06a4a;--panel:rgba(38,20,61,.82)}
+/* ===== Planeta ===== */
+.contador button{display:flex;align-items:center;gap:6px;padding:2px 14px 2px 4px}
+.planeta{width:34px;height:34px;flex:none}
+.planeta.grande{width:220px;height:220px;display:block;margin:0 auto}
+.planeta .est{animation:titilar 3s ease-in-out infinite}
+@keyframes titilar{50%{opacity:.25}}
+.planeta-cont{text-align:center;margin-bottom:12px}
+.planeta-cont .sub{margin:4px auto 0;font-size:.85rem}
+/* ===== Lluvia ===== */
+.lluvia{position:fixed;inset:0;pointer-events:none;z-index:45;overflow:hidden}
+.lluvia span{position:absolute;top:-60px;animation:llover linear forwards}
+@keyframes llover{to{transform:translateY(calc(100dvh + 80px)) rotate(var(--giro))}}
+/* ===== Latido ===== */
+.latido{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,rgba(255,92,138,.25),transparent 60%);animation:fundido .3s}
+.latido span{font-size:8rem;animation:latir2 1.1s ease-in-out 2;filter:drop-shadow(0 10px 30px rgba(255,60,120,.6))}
+.latido p{font-weight:800;font-size:1.1rem;background:rgba(0,0,0,.55);padding:8px 16px;border-radius:999px;margin-top:10px}
+@keyframes latir2{0%,100%{transform:scale(1)}15%{transform:scale(1.25)}30%{transform:scale(1)}45%{transform:scale(1.2)}}
+/* ===== Splash ===== */
+#splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 0%,#1b2457,#0d1530 70%);transition:opacity .5s}
+#splash.fuera{opacity:0}
+#splash p{font-family:"Playfair Display",serif;font-size:1.6rem;margin:6px 0 0;animation:aparecer .8s .6s both}
+#splash .pet{transform-box:fill-box;transform-origin:center;animation:abrir .6s cubic-bezier(.2,1.4,.4,1) both}
+#splash .tallo{stroke-dasharray:70;animation:crecer .6s ease-out both}
+@keyframes abrir{from{opacity:0;scale:0}}
+@keyframes crecer{from{stroke-dashoffset:70}}
+/* ===== Recuerdo ===== */
+.recuerdo{margin:8px 12px 0;padding:8px 6px 8px 8px;border-radius:16px;background:var(--panel);border:1px solid var(--acento);display:flex;align-items:center;gap:10px;position:relative;z-index:2;animation:aparecer .6s}
+.recuerdo .r-img{width:52px;height:52px;border-radius:12px;background-size:cover;background-position:center;flex:none;cursor:pointer;background-color:rgba(255,255,255,.08)}
+.recuerdo .r-txt{flex:1;min-width:0;font-size:.85rem}
+.recuerdo .r-txt small{display:block;color:var(--acento-2);font-weight:800}
+/* ===== Manual ===== */
+.manual{flex:1;overflow-y:auto;padding:6px 16px calc(24px + env(safe-area-inset-bottom));line-height:1.5}
+.manual h4{margin:18px 0 6px;font-size:1.05rem;color:var(--acento-2)}
+.manual p{margin:0 0 8px;font-size:.93rem}
+.manual b{color:#fff}
+.contador button span{background:none;border:0;padding:0;backdrop-filter:none}

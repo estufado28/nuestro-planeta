@@ -102,8 +102,13 @@ function dibujar() {
 }
 function medir() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
 
+export function cieloAhora() {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Argentina/Buenos_Aires", hour: "2-digit", hour12: false }).format(new Date()));
+  return h >= 6 && h < 9 ? "amanecer" : h >= 9 && h < 18 ? "dia" : h >= 18 && h < 21 ? "atardecer" : "noche";
+}
 export function aplicarTema(tema) {
   document.body.dataset.tema = tema;
+  document.body.dataset.cielo = cieloAhora();
   const t = TEMAS[tema] || TEMAS.base;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(document.body).getPropertyValue("--fondo-1").trim() || "#0d1530";

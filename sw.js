@@ -1,5 +1,5 @@
-const VERSION = "np-v4";
-const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "logros.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png"];
+const VERSION = "np-v5";
+const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "logros.js", "efectos.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
@@ -30,9 +30,9 @@ self.addEventListener("push", (e) => {
       body: d.cuerpo || "",
       icon: d.icono || "icons/icon-192.png",
       badge: "icons/badge.png",
-      tag: "chat",
+      tag: d.latido ? "latido" : "chat",
       renotify: true,
-      vibrate: [80, 40, 80],
+      vibrate: d.latido ? [140, 110, 140] : [80, 40, 80],
       data: { id: d.id },
     });
   })());
