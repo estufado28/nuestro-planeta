@@ -189,3 +189,7 @@ input,textarea{font:inherit;color:inherit}
 @keyframes caer{from{transform:translateX(-50%) translateY(-60px);opacity:0}}
 .grilla-st img{padding:4px}
 .tabs{flex-wrap:wrap}
+.emojis-reac{font-size:1.25rem;flex-wrap:wrap;gap:4px}
+.emojis-reac button{padding:6px 4px;letter-spacing:-2px}
+.reacciones{letter-spacing:-2px}
+.emojis-reac{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;justify-items:center}

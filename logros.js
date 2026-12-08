@@ -25,24 +25,25 @@ export function calcular(est) {
 }
 
 export const LOGROS = [
-  { id: "primer", e: "🌱", t: "Nace nuestro planeta", d: "El primer mensaje", campo: "total", meta: 1 },
-  { id: "d7", e: "📅", t: "Una semana", d: "7 días desde el primer mensaje", campo: "desde", meta: 7 },
+  { id: "primer", e: "🌱", t: "Nace nuestro planeta", d: "Los primeros dos mensajes", campo: "total", meta: 2 },
+  { id: "d14", e: "📅", t: "Dos semanas", d: "14 días desde el primer mensaje", campo: "desde", meta: 14 },
   { id: "d30", e: "🌙", t: "Un mes juntos acá", d: "30 días desde el primer mensaje", campo: "desde", meta: 30 },
   { id: "d100", e: "🌹", t: "100 días", d: "100 días desde el primer mensaje", campo: "desde", meta: 100 },
-  { id: "d365", e: "🪐", t: "Una vuelta al sol", d: "Un año desde el primer mensaje", campo: "desde", meta: 365 },
-  { id: "r3", e: "🔥", t: "Racha de 3", d: "3 días seguidos hablando los dos", campo: "mejor", meta: 3 },
-  { id: "r7", e: "⚡", t: "Semana perfecta", d: "7 días seguidos hablando", campo: "mejor", meta: 7 },
+  { id: "d366", e: "🪐", t: "Una vuelta al sol", d: "Un año y un día más, para que sea par", campo: "desde", meta: 366 },
+  { id: "r2", e: "🔥", t: "De a dos", d: "2 días seguidos hablando los dos", campo: "mejor", meta: 2 },
+  { id: "r4", e: "🔥", t: "Racha de 4", d: "4 días seguidos hablando", campo: "mejor", meta: 4 },
+  { id: "r8", e: "⚡", t: "Semana perfecta (y uno más)", d: "8 días seguidos hablando", campo: "mejor", meta: 8 },
   { id: "r30", e: "💫", t: "Inseparables", d: "30 días seguidos hablando", campo: "mejor", meta: 30 },
   { id: "r100", e: "👑", t: "Leyenda", d: "100 días seguidos hablando", campo: "mejor", meta: 100 },
   { id: "m100", e: "💬", t: "Charlatanes", d: "100 mensajes", campo: "total", meta: 100 },
   { id: "m1k", e: "📚", t: "Mil palabras", d: "1.000 mensajes", campo: "total", meta: 1000 },
   { id: "m10k", e: "🏰", t: "Un castillo de mensajes", d: "10.000 mensajes", campo: "total", meta: 10000 },
-  { id: "a1", e: "🎤", t: "Primera voz", d: "El primer audio", campo: "audio", meta: 1 },
+  { id: "a2", e: "🎤", t: "Primeras voces", d: "Los primeros dos audios", campo: "audio", meta: 2 },
   { id: "a50", e: "🎙️", t: "Radio de dos", d: "50 audios", campo: "audio", meta: 50 },
-  { id: "f1", e: "📸", t: "Primera foto", d: "La primera foto", campo: "foto", meta: 1 },
+  { id: "f2", e: "📸", t: "Primeras fotos", d: "Las primeras dos fotos", campo: "foto", meta: 2 },
   { id: "f100", e: "🖼️", t: "Álbum de recuerdos", d: "100 fotos", campo: "foto", meta: 100 },
-  { id: "s1", e: "✨", t: "Pegatina", d: "El primer sticker", campo: "sticker", meta: 1 },
-  { id: "v1", e: "🎬", t: "En movimiento", d: "El primer video", campo: "video", meta: 1 },
+  { id: "s2", e: "✨", t: "Pegatinas", d: "Los primeros dos stickers", campo: "sticker", meta: 2 },
+  { id: "v2", e: "🎬", t: "En movimiento", d: "Los primeros dos videos", campo: "video", meta: 2 },
 ];
 
 // Devuelve los logros recién desbloqueados (no vistos antes en este celu)

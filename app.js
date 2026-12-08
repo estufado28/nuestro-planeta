@@ -280,6 +280,11 @@ function refrescarNodo(id) {
   if (viejo && m) viejo.replaceWith(nodoMensaje(m));
 }
 
+// A Gianna le gustan las cosas de a pares: un emoji solo se manda de a dos (un beso = dos besos)
+function dePares(t) {
+  const partes = [...new Intl.Segmenter("es", { granularity: "grapheme" }).segment(t.trim())].map((x) => x.segment);
+  return partes.length === 1 && /\p{Extended_Pictographic}/u.test(partes[0]) ? partes[0] + partes[0] : t;
+}
 const soloEmoji = (t) => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u.test(t);
 function resumen(m) {
   if (!m) return "Mensaje";
@@ -361,7 +366,7 @@ function gestos(b, m) {
     fin();
     if (Math.abs(dx) < 8 && !e.target.closest("button,video,img.media")) {
       const ahora = Date.now();
-      if (ahora - ultimoToque < 300) { reaccionar(m, "❤️"); ultimoToque = 0; } else ultimoToque = ahora;
+      if (ahora - ultimoToque < 300) { reaccionar(m, "❤️❤️"); ultimoToque = 0; } else ultimoToque = ahora;
     }
   });
   b.addEventListener("pointercancel", fin);
@@ -380,7 +385,7 @@ function hoja(contenido) {
 function menuMensaje(m) {
   const mia = m.autor === yo.id;
   const el = hoja(`
-    <div class="emojis-reac">${["❤️", "😂", "😮", "😢", "🔥", "👍", "🥺"].map((e) => `<button data-e="${e}">${e}</button>`).join("")}</div>
+    <div class="emojis-reac">${["❤️", "💋", "😂", "😮", "😢", "🔥", "🥺", "🌹"].map((e) => `<button data-e="${e}${e}">${e}${e}</button>`).join("")}</div>
     <div class="opciones">
       <button data-a="resp">↩️ Responder</button>
       ${m.tipo === "texto" ? `<button data-a="copiar">📋 Copiar</button>` : ""}
@@ -460,6 +465,7 @@ function armarCompositor() {
   comp.append(h(`<div style="display:contents">
     <div class="caja">
       <button class="icono" id="b-st" aria-label="Stickers">😊</button>
+      <button class="icono" id="b-beso" aria-label="Mandar dos besos">💋</button>
       <textarea id="txt" rows="1" placeholder="Escribí algo lindo…"></textarea>
       <button class="icono" id="b-adj" aria-label="Adjuntar">📎</button>
       <button class="icono" id="b-cam" aria-label="Cámara">📷</button>
@@ -484,11 +490,12 @@ function armarCompositor() {
     const t = txt.value.trim();
     if (!t) return grabarAudio();
     txt.value = ""; ajustar(); txt.focus();
-    await enviar({ tipo: "texto", texto: t });
+    await enviar({ tipo: "texto", texto: dePares(t) });
   };
   $("#b-adj").onclick = () => $("#f-gal").click();
   $("#b-cam").onclick = () => $("#f-cam").click();
   $("#b-st").onclick = hojaStickers;
+  $("#b-beso").onclick = () => { vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); };
   const alElegir = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await enviarArchivo(f); };
   $("#f-gal").onchange = alElegir; $("#f-cam").onchange = alElegir;
 }
@@ -615,7 +622,7 @@ async function hojaStickers() {
         g.append(b);
       });
     } else if (t === "emo") {
-      EMOJIS.forEach((e) => { const b = h(`<button>${e}</button>`); b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: e }); }; g.append(b); });
+      EMOJIS.forEach((e) => { const b = h(`<button>${e}</button>`); b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: e + e }); }; g.append(b); });
     } else {
       const mas = h(`<button class="mas" title="Crear sticker">➕</button>`);
       mas.onclick = () => $("#f-st", el).click();
