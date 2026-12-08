@@ -2,6 +2,7 @@ import { createClient } from "./supabase.js";
 import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from "./config.js";
 import { TEMAS, temaDeHoy, bannerDeHoy, aplicarTema } from "./temas.js";
 import { signoDe, horoscopoHoy } from "./horoscopo.js";
+import { calcular, nuevos } from "./logros.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
 const app = document.getElementById("app");
@@ -180,13 +181,13 @@ async function pantallaChat() {
   const otroU = yo.usuario === "nico" ? "gianna" : "nico";
   const el = h(`<div style="display:contents">
     <header class="cabecera">
-      <div class="avatar" id="av">${AVATAR[otroU]}</div>
+      <button class="avatar" id="av" aria-label="Ver foto">${AVATAR[otroU]}</button>
       <div class="quien"><b>${NOMBRE[otroU]}</b><small id="estado"> </small></div>
       <button class="icono" id="b-gal" aria-label="Galería">🖼️</button>
       <button class="icono" id="b-hor" aria-label="Horóscopo">✨</button>
       <button class="icono" id="b-menu" aria-label="Menú">⋮</button>
     </header>
-    <div class="contador"><span id="contador">💞</span></div>
+    <div class="contador"><button id="contador">💞</button></div>
     ${banner ? `<div class="banner">${esc(banner)}</div>` : ""}
     <div id="aviso"></div>
     <main class="mensajes" id="lista"><button class="cargar-mas oculto" id="mas">Cargar mensajes anteriores</button></main>
@@ -197,6 +198,9 @@ async function pantallaChat() {
   $("#b-gal").onclick = pantallaGaleria;
   $("#b-hor").onclick = hojaHoroscopo;
   $("#b-menu").onclick = hojaMenu;
+  $("#contador").onclick = pantallaLogros;
+  $("#av").onclick = () => verFotoPerfil(otro);
+  pintarAvatar();
   armarCompositor();
   actualizarEstado();
   avisoPush();
@@ -639,7 +643,7 @@ function conectarTiempoReal() {
       if (eventType === "INSERT") {
         if (msgs.has(n.id)) return;
         msgs.set(n.id, n); agregarAlFinal(n); actualizarContador();
-        if (n.autor !== yo.id) { otroEscribiendo = 0; actualizarEstado(); marcarLeidos(); }
+        if (n.autor !== yo.id) { otroEscribiendo = 0; actualizarEstado(); marcarLeidos(); if (!document.hidden) sonarLlegada(); }
       } else if (eventType === "UPDATE") {
         msgs.has(n.id) && (msgs.set(n.id, n), refrescarNodo(n.id));
       }
@@ -655,7 +659,7 @@ function conectarTiempoReal() {
       if (!n?.id) return;
       const i = perfiles.findIndex((p) => p.id === n.id);
       i >= 0 ? (perfiles[i] = n) : perfiles.push(n);
-      if (n.id !== yo.id) { otro = n; actualizarEstado(); }
+      if (n.id !== yo.id) { otro = n; actualizarEstado(); pintarAvatar(); } else yo = n;
     })
     .on("presence", { event: "sync" }, () => {
       const st = canal.presenceState();
@@ -709,11 +713,83 @@ async function sincronizar() {
 // ================= Contador de días =================
 async function actualizarContador() {
   const el = $("#contador"); if (!el) return;
-  const { data } = await sb.from("mensajes").select("creado").order("creado", { ascending: true }).limit(1);
-  if (!data?.length) { el.textContent = "💞 Nuestro planeta está por nacer"; return; }
-  const a = diaClave(data[0].creado), b = diaClave(new Date());
-  const dias = Math.round((new Date(b) - new Date(a)) / 864e5);
-  el.textContent = dias === 0 ? "💞 Hoy empezó nuestro planeta" : `💞 ${dias} ${dias === 1 ? "día" : "días"} desde nuestro primer mensaje`;
+  const { data: est } = await sb.rpc("estadisticas");
+  const r = calcular(est);
+  if (!r.total) { el.textContent = "💞 Nuestro planeta está por nacer"; return; }
+  const dias = r.desde;
+  el.textContent = (dias === 0 ? "💞 Hoy empezó nuestro planeta" : `💞 ${dias} ${dias === 1 ? "día" : "días"} juntos acá`) + (r.racha ? ` · 🔥 ${r.racha}` : "") + "  🏆";
+  nuevos(r, yo.usuario).forEach((l, i) => setTimeout(() => festejarLogro(l), 600 + i * 2600));
+}
+function festejarLogro(l) {
+  vibrar([30, 40, 30]);
+  const el = h(`<div class="logro-pop"><span>${l.e}</span><div><small>¡Nuevo logro!</small><b>${esc(l.t)}</b></div></div>`);
+  document.body.append(el);
+  setTimeout(() => el.classList.add("fuera"), 2300);
+  setTimeout(() => el.remove(), 2800);
+}
+async function pantallaLogros() {
+  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="l-x">←</button><b>Nuestros logros</b></div><div class="logros" id="lg"><p class="sub" style="margin:30px auto">Cargando…</p></div></div>`);
+  document.body.append(el);
+  $("#l-x", el).onclick = () => el.remove();
+  const { data: est } = await sb.rpc("estadisticas");
+  const r = calcular(est);
+  const lg = $("#lg", el);
+  lg.innerHTML = `
+    <div class="stats">
+      <div><b>${r.racha}</b><small>🔥 racha actual</small></div>
+      <div><b>${r.mejor}</b><small>⭐ mejor racha</small></div>
+      <div><b>${r.desde}</b><small>💞 días acá</small></div>
+      <div><b>${r.total.toLocaleString("es-AR")}</b><small>💬 mensajes</small></div>
+    </div>
+    <p class="sub" style="margin:4px 6px 14px;font-size:.85rem">La racha suma un día cada vez que los dos se escriben. Si un día no hablan, vuelve a cero.</p>
+    ${r.logros.map((l) => `<div class="logro ${l.ok ? "ok" : ""}"><span class="e">${l.ok ? l.e : "🔒"}</span><div class="info"><b>${esc(l.t)}</b><small>${esc(l.d)}</small>${l.ok ? "" : `<div class="barra"><i style="width:${Math.round((l.valor / l.meta) * 100)}%"></i></div>`}</div>${l.ok ? '<span class="chk">✓</span>' : `<small class="prog">${l.valor}/${l.meta}</small>`}</div>`).join("")}`;
+}
+
+let actxDing = null;
+function sonarLlegada() {
+  vibrar(40);
+  try {
+    actxDing = actxDing || new AudioContext();
+    const t = actxDing.currentTime;
+    [880, 1320].forEach((f, i) => {
+      const o = actxDing.createOscillator(), g = actxDing.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.12, t + i * .09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .25);
+      o.connect(g).connect(actxDing.destination); o.start(t + i * .09); o.stop(t + i * .09 + .3);
+    });
+  } catch (_) {}
+}
+
+// ================= Fotos de perfil =================
+function pintarAvatar() {
+  const av = $("#av"); if (!av || !otro) return;
+  if (otro.foto) urlFirmada(otro.foto).then((u) => { if (u) av.innerHTML = `<img src="${esc(u)}" alt="">`; });
+  else av.textContent = AVATAR[otro.usuario];
+}
+function verFotoPerfil(p) { if (p?.foto) urlFirmada(p.foto).then((u) => u && verMedia(u, "foto")); }
+async function cambiarFoto() {
+  const inp = h(`<input type="file" accept="image/*" hidden>`);
+  document.body.append(inp);
+  inp.onchange = async () => {
+    const f = inp.files[0]; inp.remove(); if (!f) return;
+    toast("Subiendo tu foto…");
+    try {
+      const bmp = await createImageBitmap(f);
+      const lado = Math.min(bmp.width, bmp.height), S = 480;
+      const c = document.createElement("canvas"); c.width = c.height = S;
+      c.getContext("2d").drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, S, S);
+      const blob = await new Promise((r) => c.toBlob(r, "image/webp", .85));
+      const path = `perfiles/${yo.id}-${Date.now()}.webp`;
+      const { error } = await sb.storage.from("media").upload(path, blob, { contentType: "image/webp" });
+      if (error) throw error;
+      const vieja = yo.foto;
+      await sb.from("perfiles").update({ foto: path }).eq("id", yo.id);
+      yo.foto = path;
+      if (vieja) sb.storage.from("media").remove([vieja]);
+      toast("¡Foto actualizada! 📸");
+    } catch (_) { toast("No se pudo cambiar la foto"); }
+  };
+  inp.click();
 }
 
 // ================= Notificaciones =================
@@ -786,7 +862,9 @@ function hojaMenu() {
   const esNico = yo.usuario === "nico";
   const g = perfiles.find((p) => p.usuario === "gianna");
   const el = hoja(`<h3>Menú</h3><div class="opciones">
-    ${pushSoportado() ? `<button data-a="push">🔔 Activar avisos en este celu</button>` : ""}
+    <button data-a="foto">📷 Cambiar mi foto de perfil</button>
+    <button data-a="logros">🏆 Logros y rachas</button>
+    ${pushSoportado() ? `<button data-a="push">🔔 Activar avisos en este celu</button><button data-a="prueba">🧪 Probar un aviso</button>` : ""}
     <button data-a="tema">🎨 Tema: ${TEMAS[temaActual()].emoji} ${TEMAS[temaActual()].nombre}${localStorage.getItem("np-tema") ? " (elegido a mano)" : " (automático)"}</button>
     ${esNico ? `<button data-a="bienv">🌹 Ver la bienvenida de Gianna</button>` : ""}
     ${esNico ? `<button data-a="fechas">🎂 Fechas: ${g?.nacimiento ? `Gianna cumple el ${g.nacimiento.slice(8)}/${g.nacimiento.slice(5, 7)}` : "Gianna todavía no cargó su signo"}</button>` : ""}
@@ -796,6 +874,14 @@ function hojaMenu() {
     if (a === "fechas") return;
     el.remove();
     if (a === "push") suscribirPush(false);
+    if (a === "foto") cambiarFoto();
+    if (a === "logros") pantallaLogros();
+    if (a === "prueba") {
+      await suscribirPush(true);
+      if (Notification.permission !== "granted") return toast("Primero activá los avisos 🔔");
+      toast("Cerrá o minimizá la app: en unos segundos te llega un aviso");
+      setTimeout(() => sb.functions.invoke("notificar", { body: { prueba: true } }), 4000);
+    }
     if (a === "tema") hojaTemas();
     if (a === "bienv") pantallaBienvenida(true);
     if (a === "salir") {

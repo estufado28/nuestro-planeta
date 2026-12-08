@@ -1,5 +1,5 @@
-const VERSION = "np-v1";
-const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png"];
+const VERSION = "np-v2";
+const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "logros.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
@@ -28,7 +28,7 @@ self.addEventListener("push", (e) => {
     if (abiertas.some((c) => c.visibilityState === "visible")) return; // ya está mirando el chat
     await self.registration.showNotification(d.titulo || "Nuestro planeta", {
       body: d.cuerpo || "",
-      icon: "icons/icon-192.png",
+      icon: d.icono || "icons/icon-192.png",
       badge: "icons/badge.png",
       tag: "chat",
       renotify: true,

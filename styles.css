@@ -162,3 +162,28 @@ input,textarea{font:inherit;color:inherit}
 .caja{min-width:0}
 .caja textarea{min-width:0}
 .caja .icono{width:36px;height:36px;flex:none;font-size:1.1rem}
+/* avatar con foto */
+.avatar{overflow:hidden;padding:0}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.contador button{background:var(--panel);border:1px solid var(--borde);border-radius:999px;padding:5px 14px;font-size:.8rem;color:var(--acento-2);backdrop-filter:blur(8px)}
+/* logros */
+.logros{flex:1;overflow-y:auto;padding:14px 12px calc(20px + env(safe-area-inset-bottom))}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stats div{background:rgba(255,255,255,.06);border:1px solid var(--borde);border-radius:16px;padding:12px 4px;text-align:center}
+.stats b{display:block;font-size:1.45rem;color:var(--acento-2)}
+.stats small{font-size:.68rem;color:var(--suave)}
+.logro{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--borde);margin-bottom:8px;opacity:.6}
+.logro.ok{opacity:1;background:linear-gradient(90deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border-color:var(--acento)}
+.logro .e{font-size:1.8rem;width:44px;text-align:center;flex:none}
+.logro .info{flex:1;min-width:0}
+.logro .info b{display:block}
+.logro .info small{color:var(--suave);font-size:.8rem}
+.logro .barra{height:5px;border-radius:5px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden}
+.logro .barra i{display:block;height:100%;background:var(--acento);border-radius:5px}
+.logro .chk{color:var(--acento-2);font-weight:800;font-size:1.2rem}
+.logro .prog{color:var(--suave);font-size:.75rem}
+.logro-pop{position:fixed;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:12px 20px 12px 14px;border-radius:20px;background:var(--fondo-1);border:2px solid var(--acento);box-shadow:0 12px 40px rgba(0,0,0,.5);animation:caer .5s cubic-bezier(.2,1.4,.4,1)}
+.logro-pop span{font-size:2.2rem}
+.logro-pop small{display:block;color:var(--acento-2);font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.logro-pop.fuera{transition:.4s;opacity:0;transform:translateX(-50%) translateY(-30px)}
+@keyframes caer{from{transform:translateX(-50%) translateY(-60px);opacity:0}}
