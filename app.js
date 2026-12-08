@@ -305,7 +305,8 @@ function nodoMensaje(m) {
     else if (m.tipo === "video") cont += `<video class="media cargando" data-path="${esc(m.archivo)}" preload="metadata" controls playsinline></video>`;
     else if (m.tipo === "audio") cont += audioHTML(m);
     else if (m.tipo === "sticker") {
-      if (m.archivo) { clases += " es-sticker"; cont += `<img class="sticker" data-path="${esc(m.archivo)}" alt="Sticker">`; }
+      if (m.meta?.pack) { clases += " es-sticker"; cont += `<img class="sticker" src="stickers/${encodeURIComponent(m.meta.pack)}/${encodeURIComponent(m.meta.id)}.webp" alt="${esc(m.texto || "Sticker")}">`; }
+      else if (m.archivo) { clases += " es-sticker"; cont += `<img class="sticker" data-path="${esc(m.archivo)}" alt="Sticker">`; }
       else { clases += " solo-emoji"; cont += `<span class="txt" style="font-size:4.2rem">${esc(m.texto)}</span>`; }
     }
   }
@@ -600,13 +601,20 @@ async function grabarAudio() {
 // ---- stickers
 const EMOJIS = ["❤️", "🥰", "😘", "😍", "🫶", "🥺", "😂", "🤣", "😭", "😡", "😴", "🤗", "🙈", "😏", "🌹", "🌙", "⭐", "🦊", "🪐", "💌", "💋", "🔥", "🎄", "🎁", "🥂", "🎂", "👑", "🍕", "☕", "🧸", "🐱", "🐶"];
 async function hojaStickers() {
-  const el = hoja(`<div class="tabs"><button class="activo" data-t="emo">Emojis</button><button data-t="nuestros">Nuestros stickers</button></div><div class="grilla-st" id="g"></div>
+  const el = hoja(`<div class="tabs"><button class="activo" data-t="pyr">🐼🌹 Panda y Rosa</button><button data-t="emo">Emojis</button><button data-t="nuestros">Nuestros</button></div><div class="grilla-st" id="g"></div>
     <input type="file" id="f-st" accept="image/*" hidden>`);
   const g = $("#g", el);
   const mostrar = async (t) => {
     el.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("activo", b.dataset.t === t));
     g.innerHTML = "";
-    if (t === "emo") {
+    if (t === "pyr") {
+      const lista = await paquete("garabato");
+      lista.forEach((st) => {
+        const b = h(`<button title="${esc(st.t)}"><img src="stickers/garabato/${st.id}.webp" alt="${esc(st.t)}" loading="lazy"></button>`);
+        b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: st.t, meta: { pack: "garabato", id: st.id } }); };
+        g.append(b);
+      });
+    } else if (t === "emo") {
       EMOJIS.forEach((e) => { const b = h(`<button>${e}</button>`); b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: e }); }; g.append(b); });
     } else {
       const mas = h(`<button class="mas" title="Crear sticker">➕</button>`);
@@ -632,7 +640,12 @@ async function hojaStickers() {
       toast("Sticker creado ✨"); mostrar("nuestros");
     } catch (_) { toast("No se pudo crear el sticker"); }
   };
-  mostrar("emo");
+  mostrar("pyr");
+}
+const paquetes = {};
+async function paquete(nombre) {
+  if (!paquetes[nombre]) paquetes[nombre] = fetch(`stickers/${nombre}/paquete.json`).then((r) => r.json()).catch(() => []);
+  return paquetes[nombre];
 }
 
 // ================= Tiempo real, estado y leídos =================
