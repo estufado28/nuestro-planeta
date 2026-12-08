@@ -1,0 +1,818 @@
+import { createClient } from "./supabase.js";
+import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from "./config.js";
+import { TEMAS, temaDeHoy, bannerDeHoy, aplicarTema } from "./temas.js";
+import { signoDe, horoscopoHoy } from "./horoscopo.js";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
+const app = document.getElementById("app");
+const $ = (s, el = document) => el.querySelector(s);
+const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NOMBRE = { nico: "Nico", gianna: "Gianna" };
+const AVATAR = { nico: "🌙", gianna: "🌹" };
+const TZ = "America/Argentina/Buenos_Aires";
+const horaDe = (iso) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
+const diaClave = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
+
+let yo = null, otro = null, perfiles = [];
+const msgs = new Map();          // id -> mensaje
+const reacs = new Map();         // id mensaje -> Map(usuario -> emoji)
+const urls = new Map();          // path -> Promise<url>
+let canal = null, respondiendoA = null, hayMasViejos = true, cargandoViejos = false;
+let otroOnline = false, otroEscribiendo = 0;
+
+function toast(t, ms = 2400) {
+  const el = $("#toast"); el.textContent = t; el.classList.add("ver");
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("ver"), ms);
+}
+function vibrar(p = 12) { try { navigator.vibrate?.(p); } catch (_) {} }
+
+// ================= Arranque =================
+async function iniciar() {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  aplicarTema(localStorage.getItem("np-tema") || temaDeHoy(null));
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { await cargarPerfiles(); flujo(); }
+  else pantallaElegir();
+}
+
+async function cargarPerfiles() {
+  const { data: { user } } = await sb.auth.getUser();
+  const { data } = await sb.from("perfiles").select("*");
+  perfiles = data || [];
+  yo = perfiles.find((p) => p.id === user?.id) || null;
+  otro = perfiles.find((p) => p.id !== user?.id) || null;
+  if (!yo) { await sb.auth.signOut(); return pantallaElegir(); }
+}
+const cumpleGianna = () => { const g = perfiles.find((p) => p.usuario === "gianna"); return g?.nacimiento ? g.nacimiento.slice(5) : null; };
+function temaActual() { return localStorage.getItem("np-tema") || temaDeHoy(cumpleGianna()); }
+
+function flujo() {
+  if (!yo) return;
+  aplicarTema(temaActual());
+  if (yo.usuario === "gianna" && !yo.bienvenida_vista) return pantallaBienvenida(false);
+  if (!yo.nacimiento) return pantallaSigno();
+  pantallaChat();
+}
+
+// ================= Ingreso con PIN =================
+function pantallaElegir() {
+  const guardado = localStorage.getItem("np-usuario");
+  if (guardado) return pantallaPin(guardado);
+  app.innerHTML = "";
+  const el = h(`<div class="centro">
+    <div class="logo">🌹</div>
+    <h1 class="titulo">Nuestro planeta</h1>
+    <p class="sub">Un rincón chiquito, solo para dos.</p>
+    <p class="sub" style="margin-top:14px">¿Quién sos?</p>
+    <div class="elegir">
+      <button data-u="nico"><span>${AVATAR.nico}</span>Nico</button>
+      <button data-u="gianna"><span>${AVATAR.gianna}</span>Gianna</button>
+    </div></div>`);
+  el.querySelectorAll("[data-u]").forEach((b) => b.onclick = () => { localStorage.setItem("np-usuario", b.dataset.u); pantallaPin(b.dataset.u); });
+  app.append(el);
+}
+
+async function pantallaPin(usuario) {
+  app.innerHTML = `<div class="centro"><div class="logo">${AVATAR[usuario]}</div><p class="sub">Un segundito…</p></div>`;
+  let existe = true;
+  try {
+    const { data } = await sb.functions.invoke("registrar", { body: { accion: "estado" } });
+    existe = !!data?.[usuario];
+  } catch (_) {}
+  let paso = existe ? "entrar" : "crear", pin = "", primero = "";
+  const textos = {
+    entrar: [`Hola, ${NOMBRE[usuario]}`, "Poné tu PIN"],
+    crear: [`Hola, ${NOMBRE[usuario]} ✨`, "Elegí tu PIN secreto (4 a 6 números). Solo vos lo vas a saber."],
+    confirmar: ["Una vez más", "Repetí el PIN para confirmarlo"],
+  };
+  app.innerHTML = "";
+  const el = h(`<div class="centro">
+    <div class="logo">${AVATAR[usuario]}</div>
+    <h1 class="titulo" id="t"></h1><p class="sub" id="s"></p>
+    <div class="puntos" id="p"></div>
+    <div class="teclado">
+      ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}</button>`).join("")}
+      <button data-a="borrar" aria-label="Borrar">⌫</button><button data-n="0">0</button><button data-a="ok" aria-label="Listo">✓</button>
+    </div>
+    <button class="link" id="otro">No soy ${NOMBRE[usuario]}</button></div>`);
+  app.append(el);
+  const pintar = () => {
+    $("#t", el).textContent = textos[paso][0]; $("#s", el).textContent = textos[paso][1];
+    $("#p", el).innerHTML = Array.from({ length: Math.max(4, pin.length) }, (_, i) => `<i class="${i < pin.length ? "lleno" : ""}"></i>`).join("");
+  };
+  const error = (msg) => { const p = $("#p", el); p.classList.remove("error"); void p.offsetWidth; p.classList.add("error"); vibrar([40, 30, 40]); pin = ""; pintar(); if (msg) toast(msg); };
+  const listo = async () => {
+    if (pin.length < 4) return error("Mínimo 4 números");
+    if (paso === "crear") { primero = pin; pin = ""; paso = "confirmar"; return pintar(); }
+    if (paso === "confirmar") {
+      if (pin !== primero) { paso = "crear"; return error("No coinciden, probá de nuevo"); }
+      const { data, error: e } = await sb.functions.invoke("registrar", { body: { accion: "crear", usuario, pin } });
+      if (e || data?.error) { return error(data?.error === "ya_existe" ? "Ese usuario ya tiene PIN" : "No se pudo crear, probá de nuevo"); }
+    }
+    const { error: e2 } = await sb.auth.signInWithPassword({ email: `${usuario}@nuestro.chat`, password: `nc-${usuario}-${pin}-rosa` });
+    if (e2) return error(/rate|many/i.test(e2.message) ? "Muchos intentos, esperá un ratito" : "PIN incorrecto");
+    await cargarPerfiles(); flujo();
+  };
+  el.querySelectorAll("[data-n]").forEach((b) => b.onclick = () => { if (pin.length < 6) { pin += b.dataset.n; vibrar(); pintar(); } });
+  el.querySelector('[data-a="borrar"]').onclick = () => { pin = pin.slice(0, -1); pintar(); };
+  el.querySelector('[data-a="ok"]').onclick = listo;
+  $("#otro", el).onclick = () => { localStorage.removeItem("np-usuario"); pantallaElegir(); };
+  pintar();
+}
+
+// ================= Bienvenida para Gianna =================
+function pantallaBienvenida(soloVer) {
+  app.innerHTML = "";
+  const el = h(`<div class="centro">
+    <div class="rosa">🌹</div>
+    <div class="carta">
+      <blockquote>«Fue el tiempo que pasaste con tu rosa lo que la hizo tan importante.»</blockquote>
+      <span class="autor">— El Principito</span>
+      <p>Gianna:</p>
+      <p>Dicen que en el mundo hay miles de rosas iguales. Pero el principito sabía que la suya era única, porque era la que él cuidaba, la que regaba cada día y la que lo esperaba en su planeta.</p>
+      <p>Vos sos mi rosa entre todas las rosas. Y yo quiero ser siempre tu principito.</p>
+      <p>Este lugar es nuestro planeta chiquito: acá van a vivir nuestras palabras, nuestras fotos y nuestras voces. Nadie más entra. Solo vos y yo.</p>
+      <p class="firma">Bienvenida a casa.<br>Tu principito, Nico</p>
+    </div>
+    <button class="boton" id="seguir">${soloVer ? "Volver" : "Entrar a nuestro planeta ✨"}</button></div>`);
+  app.append(el);
+  $("#seguir", el).onclick = async () => {
+    if (soloVer) return pantallaChat();
+    await sb.from("perfiles").update({ bienvenida_vista: true }).eq("id", yo.id);
+    yo.bienvenida_vista = true; flujo();
+  };
+}
+
+// ================= "Elegí tu signo" (guarda la fecha de nacimiento) =================
+function pantallaSigno() {
+  app.innerHTML = "";
+  const el = h(`<div class="centro">
+    <div class="logo">✨</div>
+    <h1 class="titulo">Personalicemos tu chat</h1>
+    <p class="sub">Decime tu fecha de nacimiento y te armo tu tema con tu signo y tu horóscopo de cada día.</p>
+    <input class="campo" type="date" id="f" max="${new Date().toISOString().slice(0, 10)}" min="1950-01-01">
+    <button class="boton" id="ver">Ver mi signo</button>
+    <div id="res"></div></div>`);
+  app.append(el);
+  $("#ver", el).onclick = async () => {
+    const f = $("#f", el).value;
+    if (!f) return toast("Elegí tu fecha 🙂");
+    const s = signoDe(f), hz = horoscopoHoy(s);
+    const { error } = await sb.from("perfiles").update({ nacimiento: f }).eq("id", yo.id);
+    if (error) return toast("No se pudo guardar, probá de nuevo");
+    yo.nacimiento = f; const p = perfiles.find((x) => x.id === yo.id); if (p) p.nacimiento = f;
+    $("#ver", el).remove(); $("#f", el).remove();
+    $("#res", el).append(h(`<div style="max-width:360px">
+      <div class="signo-grande">${s.e}</div><h2 class="titulo" style="font-size:1.6rem">Sos ${s.n}</h2>
+      <div class="tarjeta" style="text-align:left;margin-top:14px"><b>Hoy en el amor:</b> ${hz.amor}<br><b>Tu día:</b> ${hz.dia}</div>
+      <button class="boton" id="entrar" style="margin-top:8px">Entrar al chat 💬</button></div>`));
+    $("#entrar", el).onclick = flujo;
+  };
+}
+
+// ================= Chat =================
+async function pantallaChat() {
+  app.innerHTML = "";
+  const tema = temaActual();
+  aplicarTema(tema);
+  const banner = bannerDeHoy(tema, cumpleGianna());
+  const otroU = yo.usuario === "nico" ? "gianna" : "nico";
+  const el = h(`<div style="display:contents">
+    <header class="cabecera">
+      <div class="avatar" id="av">${AVATAR[otroU]}</div>
+      <div class="quien"><b>${NOMBRE[otroU]}</b><small id="estado"> </small></div>
+      <button class="icono" id="b-gal" aria-label="Galería">🖼️</button>
+      <button class="icono" id="b-hor" aria-label="Horóscopo">✨</button>
+      <button class="icono" id="b-menu" aria-label="Menú">⋮</button>
+    </header>
+    <div class="contador"><span id="contador">💞</span></div>
+    ${banner ? `<div class="banner">${esc(banner)}</div>` : ""}
+    <div id="aviso"></div>
+    <main class="mensajes" id="lista"><button class="cargar-mas oculto" id="mas">Cargar mensajes anteriores</button></main>
+    <div id="resp"></div>
+    <footer class="compositor" id="comp"></footer>
+  </div>`);
+  app.append(el);
+  $("#b-gal").onclick = pantallaGaleria;
+  $("#b-hor").onclick = hojaHoroscopo;
+  $("#b-menu").onclick = hojaMenu;
+  armarCompositor();
+  actualizarEstado();
+  avisoPush();
+  msgs.clear(); reacs.clear(); hayMasViejos = true;
+  await cargarMensajes();
+  conectarTiempoReal();
+  actualizarContador();
+  const lista = $("#lista");
+  lista.addEventListener("scroll", () => { if (lista.scrollTop < 80) cargarViejos(); }, { passive: true });
+  $("#mas").onclick = cargarViejos;
+}
+
+async function cargarMensajes() {
+  const { data } = await sb.from("mensajes").select("*").order("creado", { ascending: false }).limit(50);
+  const lista = (data || []).reverse();
+  hayMasViejos = (data || []).length === 50;
+  lista.forEach((m) => msgs.set(m.id, m));
+  await cargarReacciones(lista.map((m) => m.id));
+  renderTodo();
+  abajo(true);
+  marcarLeidos();
+}
+async function cargarReacciones(ids) {
+  if (!ids.length) return;
+  const { data } = await sb.from("reacciones").select("*").in("mensaje", ids);
+  (data || []).forEach((r) => { if (!reacs.has(r.mensaje)) reacs.set(r.mensaje, new Map()); reacs.get(r.mensaje).set(r.usuario, r.emoji); });
+}
+async function cargarViejos() {
+  if (!hayMasViejos || cargandoViejos) return;
+  const orden = [...msgs.values()].sort((a, b) => a.creado.localeCompare(b.creado));
+  if (!orden.length) return;
+  cargandoViejos = true;
+  const lista = $("#lista"), antes = lista.scrollHeight - lista.scrollTop;
+  const { data } = await sb.from("mensajes").select("*").lt("creado", orden[0].creado).order("creado", { ascending: false }).limit(50);
+  hayMasViejos = (data || []).length === 50;
+  (data || []).forEach((m) => msgs.set(m.id, m));
+  await cargarReacciones((data || []).map((m) => m.id));
+  renderTodo();
+  lista.scrollTop = lista.scrollHeight - antes;
+  cargandoViejos = false;
+}
+
+function cercaDelFondo() { const l = $("#lista"); return l && l.scrollHeight - l.scrollTop - l.clientHeight < 160; }
+function abajo(forzar) { const l = $("#lista"); if (l && (forzar || cercaDelFondo())) requestAnimationFrame(() => { l.scrollTop = l.scrollHeight; }); }
+
+function etiquetaDia(clave) {
+  const hoy = diaClave(new Date()), ayer = diaClave(new Date(Date.now() - 864e5));
+  if (clave === hoy) return "Hoy"; if (clave === ayer) return "Ayer";
+  const [y, m, d] = clave.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+}
+function renderTodo() {
+  const lista = $("#lista"); if (!lista) return;
+  const mas = $("#mas"); lista.innerHTML = ""; lista.append(mas);
+  mas.classList.toggle("oculto", !hayMasViejos);
+  let ultimo = null;
+  [...msgs.values()].sort((a, b) => a.creado.localeCompare(b.creado)).forEach((m) => {
+    const c = diaClave(m.creado);
+    if (c !== ultimo) { lista.append(h(`<div class="dia">${etiquetaDia(c)}</div>`)); ultimo = c; }
+    lista.append(nodoMensaje(m));
+  });
+  if (!msgs.size) lista.append(h(`<div class="dia" style="margin-top:30vh">Mandá el primer mensaje y arranca el contador ✨</div>`));
+}
+function agregarAlFinal(m) {
+  const lista = $("#lista"); if (!lista) return;
+  const fondo = cercaDelFondo() || m.autor === yo.id;
+  const orden = [...msgs.values()].sort((a, b) => a.creado.localeCompare(b.creado));
+  const previo = orden[orden.indexOf(m) - 1];
+  if (orden.length === 1) return renderTodo(), abajo(true);
+  if (orden[orden.length - 1] !== m) return renderTodo();
+  if (!previo || diaClave(previo.creado) !== diaClave(m.creado)) lista.append(h(`<div class="dia">${etiquetaDia(diaClave(m.creado))}</div>`));
+  const n = nodoMensaje(m); n.classList.add("nueva"); lista.append(n);
+  if (fondo) abajo(true);
+}
+function refrescarNodo(id) {
+  const viejo = document.querySelector(`.fila[data-id="${id}"]`), m = msgs.get(id);
+  if (viejo && m) viejo.replaceWith(nodoMensaje(m));
+}
+
+const soloEmoji = (t) => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s)+$/u.test(t);
+function resumen(m) {
+  if (!m) return "Mensaje";
+  if (m.borrado) return "Mensaje eliminado";
+  return { foto: "📷 Foto", audio: "🎤 Audio", video: "🎬 Video", sticker: m.texto || "✨ Sticker" }[m.tipo] || m.texto || "";
+}
+function nombreDe(id) { const p = perfiles.find((x) => x.id === id); return p ? NOMBRE[p.usuario] : ""; }
+
+function nodoMensaje(m) {
+  const mia = m.autor === yo.id;
+  const fila = h(`<div class="fila ${mia ? "mia" : ""}" data-id="${m.id}"></div>`);
+  let clases = `burbuja ${mia ? "mia" : ""}`, cont = "";
+  if (m.borrado) { clases += " borrado"; cont = `<span class="txt">🚫 Mensaje eliminado</span>`; }
+  else {
+    if (m.responde_a) {
+      const r = msgs.get(m.responde_a);
+      cont += `<div class="cita" data-ir="${m.responde_a}"><b>${esc(r ? nombreDe(r.autor) : "")}</b>${esc(resumen(r))}</div>`;
+    }
+    if (m.tipo === "texto") {
+      if (soloEmoji(m.texto) && !m.responde_a) clases += " solo-emoji";
+      cont += `<span class="txt">${esc(m.texto)}</span>`;
+    } else if (m.tipo === "foto") cont += `<img class="media cargando" data-path="${esc(m.archivo)}" alt="Foto">`;
+    else if (m.tipo === "video") cont += `<video class="media cargando" data-path="${esc(m.archivo)}" preload="metadata" controls playsinline></video>`;
+    else if (m.tipo === "audio") cont += audioHTML(m);
+    else if (m.tipo === "sticker") {
+      if (m.archivo) { clases += " es-sticker"; cont += `<img class="sticker" data-path="${esc(m.archivo)}" alt="Sticker">`; }
+      else { clases += " solo-emoji"; cont += `<span class="txt" style="font-size:4.2rem">${esc(m.texto)}</span>`; }
+    }
+  }
+  const tilde = mia && !m.borrado ? `<span class="tilde ${m.leido ? "leido" : ""}">${m.leido ? "✓✓" : "✓"}</span>` : "";
+  const b = h(`<div class="${clases}">${cont}<div class="pie">${horaDe(m.creado)}${tilde}</div></div>`);
+  fila.append(b);
+  const rs = reacs.get(m.id);
+  if (rs && rs.size) fila.append(h(`<div class="reacciones">${[...rs.values()].join("")}</div>`));
+  // cargar archivos
+  b.querySelectorAll("[data-path]").forEach(async (x) => {
+    const u = await urlFirmada(x.dataset.path);
+    if (!u) return;
+    x.src = u; x.onload = x.onloadeddata = () => x.classList.remove("cargando");
+    if (x.tagName === "VIDEO") x.classList.remove("cargando");
+  });
+  b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto"));
+  const cita = b.querySelector(".cita");
+  if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+  if (m.tipo === "audio" && !m.borrado) activarAudio(b, m);
+  if (!m.borrado) gestos(b, m);
+  return fila;
+}
+
+function urlFirmada(path) {
+  if (!path) return Promise.resolve(null);
+  if (!urls.has(path)) urls.set(path, sb.storage.from("media").createSignedUrl(path, 60 * 60 * 24 * 7).then(({ data }) => data?.signedUrl || null));
+  return urls.get(path);
+}
+
+// ---- gestos: mantener apretado = menú, doble toque = ❤️, deslizar a la derecha = responder
+function gestos(b, m) {
+  let t = null, x0 = 0, y0 = 0, dx = 0, activo = false, ultimoToque = 0;
+  b.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button,video")) return;
+    x0 = e.clientX; y0 = e.clientY; dx = 0; activo = true;
+    t = setTimeout(() => { activo = false; vibrar(20); menuMensaje(m); }, 480);
+  });
+  b.addEventListener("pointermove", (e) => {
+    if (!activo) return;
+    dx = e.clientX - x0; const dy = e.clientY - y0;
+    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) clearTimeout(t);
+    if (Math.abs(dy) > 30) { activo = false; b.style.transform = ""; return; }
+    if (dx > 0) b.style.transform = `translateX(${Math.min(dx, 80)}px)`;
+  });
+  const fin = () => {
+    clearTimeout(t);
+    if (activo && dx > 60) { vibrar(); responder(m); }
+    activo = false; b.style.transition = "transform .2s"; b.style.transform = "";
+    setTimeout(() => (b.style.transition = ""), 200);
+  };
+  b.addEventListener("pointerup", (e) => {
+    fin();
+    if (Math.abs(dx) < 8 && !e.target.closest("button,video,img.media")) {
+      const ahora = Date.now();
+      if (ahora - ultimoToque < 300) { reaccionar(m, "❤️"); ultimoToque = 0; } else ultimoToque = ahora;
+    }
+  });
+  b.addEventListener("pointercancel", fin);
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); clearTimeout(t); menuMensaje(m); });
+}
+
+function hoja(contenido) {
+  const el = h(`<div class="hoja"><div class="hoja-cont"></div></div>`);
+  const c = el.firstElementChild;
+  typeof contenido === "string" ? (c.innerHTML = contenido) : c.append(contenido);
+  el.addEventListener("click", (e) => { if (e.target === el) el.remove(); });
+  document.body.append(el);
+  return el;
+}
+
+function menuMensaje(m) {
+  const mia = m.autor === yo.id;
+  const el = hoja(`
+    <div class="emojis-reac">${["❤️", "😂", "😮", "😢", "🔥", "👍", "🥺"].map((e) => `<button data-e="${e}">${e}</button>`).join("")}</div>
+    <div class="opciones">
+      <button data-a="resp">↩️ Responder</button>
+      ${m.tipo === "texto" ? `<button data-a="copiar">📋 Copiar</button>` : ""}
+      ${m.tipo === "foto" ? `<button data-a="sticker">✨ Guardar como sticker</button>` : ""}
+      ${mia ? `<button data-a="borrar" style="color:#ff8a8a">🗑️ Borrar para los dos</button>` : ""}
+    </div>`);
+  el.querySelectorAll("[data-e]").forEach((b) => b.onclick = () => { el.remove(); reaccionar(m, b.dataset.e); });
+  el.querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
+    el.remove();
+    if (b.dataset.a === "resp") responder(m);
+    if (b.dataset.a === "copiar") { try { await navigator.clipboard.writeText(m.texto); toast("Copiado"); } catch (_) {} }
+    if (b.dataset.a === "sticker") { await sb.from("stickers").insert({ archivo: m.archivo }); toast("Guardado en sus stickers ✨"); }
+    if (b.dataset.a === "borrar") borrar(m);
+  });
+}
+
+async function reaccionar(m, emoji) {
+  const mias = reacs.get(m.id)?.get(yo.id);
+  if (!reacs.has(m.id)) reacs.set(m.id, new Map());
+  if (mias === emoji) { reacs.get(m.id).delete(yo.id); refrescarNodo(m.id); await sb.from("reacciones").delete().eq("mensaje", m.id).eq("usuario", yo.id); }
+  else { reacs.get(m.id).set(yo.id, emoji); refrescarNodo(m.id); await sb.from("reacciones").upsert({ mensaje: m.id, usuario: yo.id, emoji }, { onConflict: "mensaje,usuario" }); }
+}
+
+async function borrar(m) {
+  if (!confirmar("¿Borrar este mensaje para los dos?")) return;
+  const { error } = await sb.from("mensajes").update({ borrado: true }).eq("id", m.id);
+  if (error) return toast("No se pudo borrar");
+  m.borrado = true; refrescarNodo(m.id);
+  if (m.archivo) {
+    const { count } = await sb.from("stickers").select("id", { count: "exact", head: true }).eq("archivo", m.archivo);
+    if (!count) sb.storage.from("media").remove([m.archivo]);
+  }
+}
+function confirmar(t) { return window.confirm(t); }
+
+function responder(m) {
+  respondiendoA = m;
+  const r = $("#resp");
+  r.innerHTML = "";
+  r.append(h(`<div class="respondiendo"><span>↩️</span><div><b>${esc(nombreDe(m.autor))}</b> · ${esc(resumen(m))}</div><button class="icono" id="x-resp">✕</button></div>`));
+  $("#x-resp").onclick = () => { respondiendoA = null; r.innerHTML = ""; };
+  $("#txt")?.focus();
+}
+
+// ---- audio
+function audioHTML(m) {
+  const ondas = (m.meta?.ondas || Array.from({ length: 30 }, () => .3)).map((v) => `<i style="height:${Math.max(10, v * 100)}%"></i>`).join("");
+  const d = Math.round(m.meta?.dur || 0);
+  return `<div class="audio"><button aria-label="Reproducir">▶</button><div class="ondas">${ondas}</div><span class="dur">${Math.floor(d / 60)}:${String(d % 60).padStart(2, "0")}</span></div>`;
+}
+let audioSonando = null;
+function activarAudio(b, m) {
+  const btn = b.querySelector(".audio button"), barras = [...b.querySelectorAll(".ondas i")], dur = b.querySelector(".dur");
+  let a = null;
+  btn.onclick = async (e) => {
+    e.stopPropagation();
+    if (!a) {
+      a = new Audio(await urlFirmada(m.archivo));
+      a.ontimeupdate = () => {
+        const total = a.duration && isFinite(a.duration) ? a.duration : (m.meta?.dur || 1);
+        const k = a.currentTime / total;
+        barras.forEach((x, i) => x.classList.toggle("ok", i / barras.length <= k));
+        const s = Math.floor(a.currentTime); dur.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      };
+      a.onended = () => { btn.textContent = "▶"; barras.forEach((x) => x.classList.remove("ok")); };
+      a.onpause = () => (btn.textContent = "▶");
+      a.onplay = () => (btn.textContent = "❚❚");
+    }
+    if (a.paused) { if (audioSonando && audioSonando !== a) audioSonando.pause(); audioSonando = a; a.play(); } else a.pause();
+  };
+}
+
+// ================= Compositor =================
+function armarCompositor() {
+  const comp = $("#comp");
+  comp.innerHTML = "";
+  comp.append(h(`<div style="display:contents">
+    <div class="caja">
+      <button class="icono" id="b-st" aria-label="Stickers">😊</button>
+      <textarea id="txt" rows="1" placeholder="Escribí algo lindo…"></textarea>
+      <button class="icono" id="b-adj" aria-label="Adjuntar">📎</button>
+      <button class="icono" id="b-cam" aria-label="Cámara">📷</button>
+    </div>
+    <button class="enviar" id="b-env" aria-label="Grabar audio">🎤</button>
+    <input type="file" id="f-gal" accept="image/*,video/*" multiple hidden>
+    <input type="file" id="f-cam" accept="image/*" capture="environment" hidden>
+  </div>`));
+  const txt = $("#txt"), env = $("#b-env");
+  let ultimoAviso = 0;
+  const ajustar = () => {
+    txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight, 130) + "px";
+    const hay = txt.value.trim().length > 0;
+    env.textContent = hay ? "➤" : "🎤"; env.setAttribute("aria-label", hay ? "Enviar" : "Grabar audio");
+  };
+  txt.addEventListener("input", () => {
+    ajustar();
+    if (Date.now() - ultimoAviso > 2000 && canal) { ultimoAviso = Date.now(); canal.send({ type: "broadcast", event: "escribiendo", payload: { u: yo.usuario } }); }
+  });
+  txt.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); env.click(); } });
+  env.onclick = async () => {
+    const t = txt.value.trim();
+    if (!t) return grabarAudio();
+    txt.value = ""; ajustar(); txt.focus();
+    await enviar({ tipo: "texto", texto: t });
+  };
+  $("#b-adj").onclick = () => $("#f-gal").click();
+  $("#b-cam").onclick = () => $("#f-cam").click();
+  $("#b-st").onclick = hojaStickers;
+  const alElegir = async (e) => { const fs = [...e.target.files]; e.target.value = ""; for (const f of fs) await enviarArchivo(f); };
+  $("#f-gal").onchange = alElegir; $("#f-cam").onchange = alElegir;
+}
+
+async function enviar(datos) {
+  const fila = { ...datos, autor: yo.id, responde_a: respondiendoA?.id || null };
+  if (respondiendoA) { respondiendoA = null; $("#resp").innerHTML = ""; }
+  const { data, error } = await sb.from("mensajes").insert(fila).select().single();
+  if (error) { toast("No se pudo enviar 😕"); return null; }
+  if (!msgs.has(data.id)) { msgs.set(data.id, data); agregarAlFinal(data); }
+  actualizarContador();
+  sb.functions.invoke("notificar", { body: { mensaje_id: data.id } }).catch(() => {});
+  return data;
+}
+
+function marcadorSubiendo(texto) {
+  const n = h(`<div class="fila mia"><div class="burbuja mia" style="opacity:.75">⏳ ${esc(texto)}</div></div>`);
+  $("#lista").append(n); abajo(true);
+  return n;
+}
+async function subir(blob, ext, tipoMime) {
+  const path = `${yo.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await sb.storage.from("media").upload(path, blob, { contentType: tipoMime, cacheControl: "31536000" });
+  if (error) throw error;
+  return path;
+}
+async function comprimirImagen(file, max = 1600, calidad = .82) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * k), hh = Math.round(bmp.height * k);
+  const c = document.createElement("canvas"); c.width = w; c.height = hh;
+  c.getContext("2d").drawImage(bmp, 0, 0, w, hh);
+  const blob = await new Promise((r) => c.toBlob(r, "image/webp", calidad));
+  return { blob, w, h: hh };
+}
+async function enviarArchivo(f) {
+  if (f.type.startsWith("image/")) {
+    const marca = marcadorSubiendo("Enviando foto…");
+    try {
+      const { blob, w, h: hh } = await comprimirImagen(f);
+      const path = await subir(blob, "webp", "image/webp");
+      marca.remove();
+      await enviar({ tipo: "foto", archivo: path, meta: { w, h: hh } });
+    } catch (e) { marca.remove(); toast("No se pudo enviar la foto"); }
+  } else if (f.type.startsWith("video/")) {
+    if (f.size > 50 * 1024 * 1024) return toast("El video es muy pesado (máx. 50 MB). Probá uno más corto.", 4000);
+    const marca = marcadorSubiendo("Enviando video…");
+    try {
+      const ext = (f.name.split(".").pop() || "mp4").toLowerCase();
+      const path = await subir(f, ext, f.type);
+      marca.remove();
+      await enviar({ tipo: "video", archivo: path, meta: { peso: f.size } });
+    } catch (e) { marca.remove(); toast("No se pudo enviar el video"); }
+  }
+}
+
+// ---- grabar audio
+async function grabarAudio() {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (_) { return toast("Necesito permiso para usar el micrófono 🎤", 3500); }
+  const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  const rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 });
+  const partes = [], picos = [];
+  const actx = new AudioContext(), an = actx.createAnalyser(); an.fftSize = 512;
+  actx.createMediaStreamSource(stream).connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  const comp = $("#comp"), antes = [...comp.children];
+  antes.forEach((x) => x.classList.add("oculto"));
+  const ui = h(`<div style="display:contents">
+    <button class="icono" id="r-x" aria-label="Cancelar">🗑️</button>
+    <div class="grabando"><span class="rec"></span><span id="r-t">0:00</span><div class="vivo" id="r-v">${"<i></i>".repeat(24)}</div></div>
+    <button class="enviar" id="r-ok" aria-label="Enviar audio">➤</button></div>`);
+  comp.append(ui);
+  const barras = [...comp.querySelectorAll("#r-v i")];
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    an.getByteTimeDomainData(buf);
+    let s = 0; for (const v of buf) s += ((v - 128) / 128) ** 2;
+    const rms = Math.min(1, Math.sqrt(s / buf.length) * 4);
+    picos.push(rms);
+    barras.forEach((b, i) => { const v = picos[picos.length - barras.length + i] || 0; b.style.height = Math.max(8, v * 100) + "%"; });
+    const seg = Math.floor((Date.now() - t0) / 1000);
+    $("#r-t").textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, "0")}`;
+    if (seg >= 300) $("#r-ok").click();
+  }, 90);
+  rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
+  rec.start(250);
+  vibrar(20);
+  const terminar = () => new Promise((r) => { rec.onstop = r; rec.stop(); clearInterval(iv); stream.getTracks().forEach((t) => t.stop()); actx.close(); [...comp.children].forEach((x) => { if (antes.includes(x)) x.classList.remove("oculto"); else x.remove(); }); });
+  $("#r-x").onclick = async () => { await terminar(); toast("Audio descartado"); };
+  $("#r-ok").onclick = async () => {
+    const dur = (Date.now() - t0) / 1000;
+    await terminar();
+    if (dur < .8) return toast("Muy cortito 🙂");
+    const tipoM = rec.mimeType || "audio/webm";
+    const blob = new Blob(partes, { type: tipoM });
+    const n = 36, ondas = [];
+    for (let i = 0; i < n; i++) { const tramo = picos.slice(Math.floor(i * picos.length / n), Math.floor((i + 1) * picos.length / n)); ondas.push(tramo.length ? Math.max(...tramo) : .1); }
+    const mx = Math.max(...ondas, .05);
+    const marca = marcadorSubiendo("Enviando audio…");
+    try {
+      const path = await subir(blob, tipoM.includes("mp4") ? "m4a" : "webm", tipoM.split(";")[0]);
+      marca.remove();
+      await enviar({ tipo: "audio", archivo: path, meta: { dur, ondas: ondas.map((v) => +(v / mx).toFixed(2)) } });
+    } catch (_) { marca.remove(); toast("No se pudo enviar el audio"); }
+  };
+}
+
+// ---- stickers
+const EMOJIS = ["❤️", "🥰", "😘", "😍", "🫶", "🥺", "😂", "🤣", "😭", "😡", "😴", "🤗", "🙈", "😏", "🌹", "🌙", "⭐", "🦊", "🪐", "💌", "💋", "🔥", "🎄", "🎁", "🥂", "🎂", "👑", "🍕", "☕", "🧸", "🐱", "🐶"];
+async function hojaStickers() {
+  const el = hoja(`<div class="tabs"><button class="activo" data-t="emo">Emojis</button><button data-t="nuestros">Nuestros stickers</button></div><div class="grilla-st" id="g"></div>
+    <input type="file" id="f-st" accept="image/*" hidden>`);
+  const g = $("#g", el);
+  const mostrar = async (t) => {
+    el.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("activo", b.dataset.t === t));
+    g.innerHTML = "";
+    if (t === "emo") {
+      EMOJIS.forEach((e) => { const b = h(`<button>${e}</button>`); b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: e }); }; g.append(b); });
+    } else {
+      const mas = h(`<button class="mas" title="Crear sticker">➕</button>`);
+      mas.onclick = () => $("#f-st", el).click();
+      g.append(mas);
+      const { data } = await sb.from("stickers").select("*").order("creado", { ascending: false });
+      (data || []).forEach(async (s) => {
+        const b = h(`<button><img alt="Sticker"></button>`); g.append(b);
+        b.firstChild.src = await urlFirmada(s.archivo);
+        b.onclick = () => { el.remove(); enviar({ tipo: "sticker", archivo: s.archivo }); };
+        b.oncontextmenu = async (e) => { e.preventDefault(); if (confirmar("¿Sacar este sticker?")) { await sb.from("stickers").delete().eq("id", s.id); b.remove(); } };
+      });
+      if (!(data || []).length) g.append(h(`<p class="sub" style="grid-column:2/-1;align-self:center;text-align:left;font-size:.85rem">Tocá ➕ para hacer un sticker con una foto, o mantené apretada una foto del chat.</p>`));
+    }
+  };
+  el.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => mostrar(b.dataset.t));
+  $("#f-st", el).onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const { blob } = await comprimirImagen(f, 512, .9);
+      const path = await subir(blob, "webp", "image/webp");
+      await sb.from("stickers").insert({ archivo: path });
+      toast("Sticker creado ✨"); mostrar("nuestros");
+    } catch (_) { toast("No se pudo crear el sticker"); }
+  };
+  mostrar("emo");
+}
+
+// ================= Tiempo real, estado y leídos =================
+function conectarTiempoReal() {
+  if (canal) sb.removeChannel(canal);
+  canal = sb.channel("sala", { config: { presence: { key: yo.usuario }, broadcast: { self: false } } })
+    .on("postgres_changes", { event: "*", schema: "public", table: "mensajes" }, ({ eventType, new: n }) => {
+      if (eventType === "INSERT") {
+        if (msgs.has(n.id)) return;
+        msgs.set(n.id, n); agregarAlFinal(n); actualizarContador();
+        if (n.autor !== yo.id) { otroEscribiendo = 0; actualizarEstado(); marcarLeidos(); }
+      } else if (eventType === "UPDATE") {
+        msgs.has(n.id) && (msgs.set(n.id, n), refrescarNodo(n.id));
+      }
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "reacciones" }, ({ eventType, new: n, old: o }) => {
+      const r = eventType === "DELETE" ? o : n;
+      if (!r?.mensaje || r.usuario === yo.id) return;
+      if (!reacs.has(r.mensaje)) reacs.set(r.mensaje, new Map());
+      eventType === "DELETE" ? reacs.get(r.mensaje).delete(r.usuario) : reacs.get(r.mensaje).set(r.usuario, r.emoji);
+      refrescarNodo(r.mensaje);
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "perfiles" }, ({ new: n }) => {
+      if (!n?.id) return;
+      const i = perfiles.findIndex((p) => p.id === n.id);
+      i >= 0 ? (perfiles[i] = n) : perfiles.push(n);
+      if (n.id !== yo.id) { otro = n; actualizarEstado(); }
+    })
+    .on("presence", { event: "sync" }, () => {
+      const st = canal.presenceState();
+      otroOnline = Object.keys(st).some((k) => k !== yo.usuario);
+      actualizarEstado();
+    })
+    .on("broadcast", { event: "escribiendo" }, () => {
+      otroEscribiendo = Date.now(); actualizarEstado();
+      setTimeout(actualizarEstado, 3200);
+    })
+    .subscribe(async (s) => { if (s === "SUBSCRIBED") await canal.track({ desde: Date.now() }); });
+}
+
+function actualizarEstado() {
+  const el = $("#estado"); if (!el) return;
+  $("#av")?.classList.toggle("online", otroOnline);
+  el.classList.remove("escribiendo");
+  if (!otro) { el.textContent = yo.usuario === "nico" ? "Esperando que Gianna entre por primera vez ✨" : "Esperando a Nico ✨"; return; }
+  if (Date.now() - otroEscribiendo < 3000) { el.textContent = "escribiendo…"; el.classList.add("escribiendo"); return; }
+  if (otroOnline) { el.textContent = "en línea"; return; }
+  if (otro.ultima_vez) {
+    const d = new Date(otro.ultima_vez), hoy = diaClave(new Date()) === diaClave(d);
+    el.textContent = `últ. vez ${hoy ? "hoy" : d.toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: TZ })} a las ${horaDe(d)}`;
+  } else el.textContent = "";
+}
+
+async function marcarLeidos() {
+  if (document.visibilityState !== "visible" || !otro) return;
+  const pendientes = [...msgs.values()].filter((m) => m.autor === otro.id && !m.leido);
+  if (!pendientes.length) return;
+  const ahora = new Date().toISOString();
+  pendientes.forEach((m) => (m.leido = ahora));
+  await sb.from("mensajes").update({ leido: ahora }).eq("autor", otro.id).is("leido", null);
+}
+
+async function marcarUltimaVez() { if (yo) await sb.from("perfiles").update({ ultima_vez: new Date().toISOString() }).eq("id", yo.id); }
+document.addEventListener("visibilitychange", async () => {
+  if (!yo || !$("#lista")) return;
+  if (document.hidden) { marcarUltimaVez(); canal?.untrack(); }
+  else { canal?.track({ desde: Date.now() }); await sincronizar(); marcarLeidos(); }
+});
+setInterval(() => { if (!document.hidden) marcarUltimaVez(); }, 60000);
+
+async function sincronizar() {
+  const { data } = await sb.from("mensajes").select("*").order("creado", { ascending: false }).limit(50);
+  let cambios = false;
+  (data || []).forEach((m) => { const v = msgs.get(m.id); if (!v || v.leido !== m.leido || v.borrado !== m.borrado) { msgs.set(m.id, m); cambios = true; } });
+  if (cambios) { await cargarReacciones((data || []).map((m) => m.id)); renderTodo(); abajo(); }
+}
+
+// ================= Contador de días =================
+async function actualizarContador() {
+  const el = $("#contador"); if (!el) return;
+  const { data } = await sb.from("mensajes").select("creado").order("creado", { ascending: true }).limit(1);
+  if (!data?.length) { el.textContent = "💞 Nuestro planeta está por nacer"; return; }
+  const a = diaClave(data[0].creado), b = diaClave(new Date());
+  const dias = Math.round((new Date(b) - new Date(a)) / 864e5);
+  el.textContent = dias === 0 ? "💞 Hoy empezó nuestro planeta" : `💞 ${dias} ${dias === 1 ? "día" : "días"} desde nuestro primer mensaje`;
+}
+
+// ================= Notificaciones =================
+const pushSoportado = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function avisoPush() {
+  const cont = $("#aviso"); if (!cont) return;
+  cont.innerHTML = "";
+  if (!pushSoportado()) return;
+  if (Notification.permission === "granted") { suscribirPush(true); return; }
+  if (Notification.permission === "denied" || localStorage.getItem("np-push-no")) return;
+  const el = h(`<div class="aviso-push"><span>🔔 ¿Activás los avisos para enterarte cuando te escriben?</span><button class="si">Activar</button><button class="icono" aria-label="Cerrar">✕</button></div>`);
+  el.querySelector(".si").onclick = async () => { el.remove(); await suscribirPush(false); };
+  el.querySelector(".icono").onclick = () => { localStorage.setItem("np-push-no", "1"); el.remove(); };
+  cont.append(el);
+}
+function b64aUint8(b64) { const p = "=".repeat((4 - (b64.length % 4)) % 4); const s = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(s, (c) => c.charCodeAt(0)); }
+async function suscribirPush(silencioso) {
+  if (!pushSoportado()) return toast("Este navegador no soporta avisos");
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") return silencioso || toast("Sin permiso no puedo avisarte 😕");
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aUint8(VAPID_PUBLIC) });
+    const j = sub.toJSON();
+    await sb.from("suscripciones_push").delete().eq("endpoint", j.endpoint);
+    await sb.from("suscripciones_push").insert({ endpoint: j.endpoint, usuario: yo.id, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    if (!silencioso) toast("Avisos activados 🔔");
+  } catch (e) { if (!silencioso) toast("No se pudieron activar los avisos"); }
+}
+
+// ================= Galería =================
+async function pantallaGaleria() {
+  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="g-x">←</button><b>Nuestras fotos</b></div><div class="galeria" id="gal"></div></div>`);
+  document.body.append(el);
+  $("#g-x", el).onclick = () => el.remove();
+  const { data } = await sb.from("mensajes").select("id,tipo,archivo").in("tipo", ["foto", "video"]).eq("borrado", false).order("creado", { ascending: false }).limit(500);
+  const gal = $("#gal", el);
+  if (!data?.length) { gal.append(h(`<div class="vacio">Todavía no hay fotos.<br>Las que se manden van a aparecer acá 📸</div>`)); return; }
+  const { data: firmadas } = await sb.storage.from("media").createSignedUrls(data.map((m) => m.archivo), 60 * 60 * 24 * 7);
+  data.forEach((m, i) => {
+    const u = firmadas?.[i]?.signedUrl; if (!u) return;
+    urls.set(m.archivo, Promise.resolve(u));
+    const b = h(m.tipo === "foto" ? `<button><img loading="lazy" alt="Foto"></button>` : `<button><video preload="metadata" muted playsinline></video><span class="play">▶</span></button>`);
+    b.firstChild.src = m.tipo === "video" ? u + "#t=0.5" : u;
+    b.onclick = () => verMedia(u, m.tipo);
+    gal.append(b);
+  });
+}
+function verMedia(u, tipo) {
+  const el = h(`<div class="visor"><button class="icono cerrar">✕</button>${tipo === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="Foto">`}</div>`);
+  el.onclick = (e) => { if (e.target === el || e.target.classList.contains("cerrar") || e.target.tagName === "IMG") el.remove(); };
+  document.body.append(el);
+}
+
+// ================= Horóscopo =================
+function hojaHoroscopo() {
+  const bloque = (p, titulo) => {
+    const s = signoDe(p?.nacimiento);
+    if (!s) return `<div class="tarjeta"><b>${titulo}</b><br>Todavía no eligió su signo.</div>`;
+    const hz = horoscopoHoy(s);
+    return `<div class="tarjeta"><div style="font-size:1.4rem;margin-bottom:4px">${s.e} <b>${titulo} · ${s.n}</b></div>
+      <b>Amor:</b> ${hz.amor}<br><b>Día:</b> ${hz.dia}<br><b>Número:</b> ${hz.numero} · <b>Color:</b> ${hz.color}</div>`;
+  };
+  hoja(`<h3>✨ Horóscopo de hoy</h3>${bloque(yo, "Vos")}${bloque(otro, otro ? NOMBRE[otro.usuario] : (yo.usuario === "nico" ? "Gianna" : "Nico"))}`);
+}
+
+// ================= Menú =================
+function hojaMenu() {
+  const esNico = yo.usuario === "nico";
+  const g = perfiles.find((p) => p.usuario === "gianna");
+  const el = hoja(`<h3>Menú</h3><div class="opciones">
+    ${pushSoportado() ? `<button data-a="push">🔔 Activar avisos en este celu</button>` : ""}
+    <button data-a="tema">🎨 Tema: ${TEMAS[temaActual()].emoji} ${TEMAS[temaActual()].nombre}${localStorage.getItem("np-tema") ? " (elegido a mano)" : " (automático)"}</button>
+    ${esNico ? `<button data-a="bienv">🌹 Ver la bienvenida de Gianna</button>` : ""}
+    ${esNico ? `<button data-a="fechas">🎂 Fechas: ${g?.nacimiento ? `Gianna cumple el ${g.nacimiento.slice(8)}/${g.nacimiento.slice(5, 7)}` : "Gianna todavía no cargó su signo"}</button>` : ""}
+    <button data-a="salir">🚪 Cerrar sesión</button></div>`);
+  el.querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
+    const a = b.dataset.a;
+    if (a === "fechas") return;
+    el.remove();
+    if (a === "push") suscribirPush(false);
+    if (a === "tema") hojaTemas();
+    if (a === "bienv") pantallaBienvenida(true);
+    if (a === "salir") {
+      if (!confirmar("¿Cerrar sesión en este celu?")) return;
+      await marcarUltimaVez(); if (canal) sb.removeChannel(canal); canal = null;
+      await sb.auth.signOut(); yo = otro = null; pantallaElegir();
+    }
+  });
+}
+function hojaTemas() {
+  const el = hoja(`<h3>🎨 Tema</h3><p class="sub" style="margin:0 4px 10px">En automático cambia solo: Navidad, Año Nuevo, Reyes, San Valentín y sus cumples.</p><div class="opciones">
+    <button data-t="">🔄 Automático</button>
+    ${Object.entries(TEMAS).map(([k, t]) => `<button data-t="${k}">${t.emoji} ${t.nombre}</button>`).join("")}</div>`);
+  el.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => {
+    b.dataset.t ? localStorage.setItem("np-tema", b.dataset.t) : localStorage.removeItem("np-tema");
+    el.remove(); pantallaChat();
+  });
+}
+
+iniciar();
