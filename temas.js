@@ -81,7 +81,7 @@ function dibujar() {
     }
     if (tipo === "estrellas" || tipo === "estrellas_doradas") {
       ctx.globalAlpha = .35 + .65 * Math.abs(Math.sin(p.t * p.tw * 50));
-      ctx.fillStyle = tipo === "estrellas" ? "#fff" : "#ffd98a";
+      ctx.fillStyle = document.body.dataset.cielo === "noche" ? (tipo === "estrellas" ? "#fff" : "#ffd98a") : (tipo === "estrellas" ? "#F2B705" : "#E0A100");
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
       if (tipo === "estrellas_doradas") { p.y += .25; if (p.y > H) { p.y = -5; p.x = rnd(0, W); } }
       continue;
@@ -89,7 +89,7 @@ function dibujar() {
     p.x += p.vx + Math.sin(p.t) * .3; p.y += p.vy;
     if (p.rot !== undefined) p.rot += .02;
     ctx.globalAlpha = .85;
-    if (tipo === "nieve") { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
+    if (tipo === "nieve") { ctx.fillStyle = document.body.dataset.cielo === "noche" ? "#fff" : "#8EC5FF"; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
     else if (tipo === "confeti") { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore(); }
     else {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.font = `${p.r * 1.6}px serif`; ctx.textAlign = "center";
@@ -117,7 +117,7 @@ export function aplicarTema(tema) {
   if (!medir._ok) { addEventListener("resize", medir); medir._ok = true; }
   medir();
   tipo = t.particulas;
-  const cant = reducir ? 0 : ({ estrellas: 70, estrellas_doradas: 60, nieve: 70, fuegos: 4, confeti: 45, corazones: 18, petalos: 18 })[tipo] || 40;
+  const cant = reducir ? 0 : ({ estrellas: 36, estrellas_doradas: 34, nieve: 50, fuegos: 4, confeti: 45, corazones: 18, petalos: 18 })[tipo] || 40;
   items = Array.from({ length: cant }, () => nuevo(true));
   if (raf) cancelAnimationFrame(raf);
   if (cant) dibujar(); else ctx.clearRect(0, 0, W, H);

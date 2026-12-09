@@ -49,12 +49,12 @@ export function splash() {
   let petalos = "";
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * 360;
-    petalos += `<ellipse class="pet" style="animation-delay:${0.08 * i}s" cx="0" cy="-22" rx="15" ry="22" transform="rotate(${a})" fill="${i % 2 ? "#e83e6c" : "#ff5c8a"}"/>`;
+    petalos += `<ellipse class="pet" style="animation-delay:${0.08 * i}s" cx="0" cy="-22" rx="15" ry="22" transform="rotate(${a})" fill="${i % 2 ? "#e83e6c" : "#ff5c8a"}" stroke="#141414" stroke-width="2"/>`;
   }
   el.innerHTML = `<svg viewBox="-60 -60 120 140" width="170">
       <path d="M0 18 C-3 40 3 56 0 76" stroke="#3fb34f" stroke-width="6" fill="none" stroke-linecap="round" class="tallo"/>
       <path class="hoja" d="M0 48 C-16 38 -26 46 -22 54 C-12 56 -4 52 0 48z" fill="#3fb34f"/>
-      <g>${petalos}<circle class="pet" style="animation-delay:.7s" r="16" fill="#ff7a9a"/></g>
+      <g>${petalos}<circle class="pet" style="animation-delay:.7s" r="16" fill="#ff7a9a" stroke="#141414" stroke-width="2.5"/></g>
     </svg><p>Nuestro planeta</p>`;
   document.body.append(el);
   setTimeout(() => el.classList.add("fuera"), 1500);
@@ -76,7 +76,7 @@ export function planetaSVG(r, grande = false) {
     s += `<circle class="est" style="animation-delay:${(semilla(i + 7) * 3).toFixed(2)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1 + semilla(i + 3) * 1.6).toFixed(1)}" fill="#fff"/>`;
   }
   // planeta
-  s += `<circle cx="100" cy="140" r="52" fill="#ffc2d4"/><circle cx="80" cy="132" r="9" fill="#f2a5bd"/><circle cx="118" cy="158" r="7" fill="#f2a5bd"/><circle cx="124" cy="124" r="4" fill="#f2a5bd"/>`;
+  s += `<circle cx="100" cy="140" r="52" fill="#ffc2d4" stroke="#141414" stroke-width="3.5"/><circle cx="80" cy="132" r="9" fill="#f2a5bd"/><circle cx="118" cy="158" r="7" fill="#f2a5bd"/><circle cx="124" cy="124" r="4" fill="#f2a5bd"/>`;
   // rosa
   if (petalos === 0) {
     s += `<g transform="rotate(18 100 88)"><path d="M100 90 C99 76 101 66 100 58" stroke="#3fb34f" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="100" cy="52" rx="8" ry="11" fill="#c9184a"/><path d="M92 58 q8 6 16 0" fill="#3fb34f"/></g>`;
@@ -84,9 +84,9 @@ export function planetaSVG(r, grande = false) {
     s += `<path d="M100 90 C98 76 102 66 100 56" stroke="#3fb34f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M100 76 C90 70 84 74 86 80 C92 82 97 80 100 76z" fill="#3fb34f"/>`;
     for (let i = 0; i < petalos; i++) {
       const a = (i / petalos) * 360;
-      s += `<ellipse cx="100" cy="38" rx="7" ry="12" transform="rotate(${a} 100 48)" fill="${i % 2 ? "#e83e6c" : "#ff5c8a"}"/>`;
+      s += `<ellipse cx="100" cy="38" rx="7" ry="12" transform="rotate(${a} 100 48)" fill="${i % 2 ? "#e83e6c" : "#ff5c8a"}" stroke="#141414" stroke-width="1.6"/>`;
     }
-    s += `<circle cx="100" cy="48" r="8" fill="#ff7a9a"/>`;
+    s += `<circle cx="100" cy="48" r="8" fill="#ff7a9a" stroke="#141414" stroke-width="2"/>`;
   }
   // panda: aparece con 4 logros
   if (logrosOk >= 4) {

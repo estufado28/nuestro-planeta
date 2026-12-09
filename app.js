@@ -13,6 +13,11 @@ const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<
 const NOMBRE = { nico: "Nico", gianna: "Gianna" };
 const AVATAR = { nico: "🌙", gianna: "🌹" };
 const TZ = "America/Argentina/Buenos_Aires";
+const ROSITA = `<svg viewBox="0 0 12 14" aria-hidden="true"><circle cx="6" cy="5" r="4.3" fill="#FF3D5E" stroke="#141414" stroke-width="1.2"/><path d="M6 9v5" stroke="#3FB34F" stroke-width="1.8"/></svg>`;
+const DADO = (n, color = "#D11F45") => {
+  const P = { 1: [[10, 10]], 2: [[6, 6], [14, 14]], 3: [[6, 6], [10, 10], [14, 14]], 4: [[6, 6], [14, 6], [6, 14], [14, 14]], 5: [[6, 6], [14, 6], [10, 10], [6, 14], [14, 14]], 6: [[6, 5], [14, 5], [6, 10], [14, 10], [6, 15], [14, 15]] }[n] || [];
+  return `<svg viewBox="0 0 20 20" aria-label="${n}"><rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="#FFFDF7" stroke="#141414" stroke-width="1.8"/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="${color}"/>`).join("")}</svg>`;
+};
 const horaDe = (iso) => new Date(iso).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
 const diaClave = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
 
@@ -315,13 +320,18 @@ function nodoMensaje(m) {
     else if (m.tipo === "video") cont += `<video class="media cargando" data-path="${esc(m.archivo)}" preload="metadata" controls playsinline></video>`;
     else if (m.tipo === "audio") cont += audioHTML(m);
     else if (m.tipo === "sticker") {
-      if (m.meta?.pack) { clases += " es-sticker"; cont += `<img class="sticker" src="stickers/${encodeURIComponent(m.meta.pack)}/${encodeURIComponent(m.meta.id)}.webp" alt="${esc(m.texto || "Sticker")}">`; }
+      if (m.meta?.dados) {
+        const [a, b] = m.meta.dados, suma = a + b;
+        const res = a === b ? "¡Dobles!" : suma % 2 === 0 ? "¡Salió par!" : `Suma ${suma}`;
+        clases += " es-dados";
+        cont += `<div class="dados-card"><div class="dd">${DADO(a)}${DADO(b)}</div><div><b>${res}</b><small>${m.meta.para ? esc(m.meta.para) : `${a} y ${b}`}</small></div></div>`;
+      } else if (m.meta?.pack) { clases += " es-sticker"; cont += `<img class="sticker" src="stickers/${encodeURIComponent(m.meta.pack)}/${encodeURIComponent(m.meta.id)}.webp" alt="${esc(m.texto || "Sticker")}">`; }
       else if (m.archivo) { clases += " es-sticker"; cont += `<img class="sticker" data-path="${esc(m.archivo)}" alt="Sticker">`; }
       else { clases += " solo-emoji"; cont += `<span class="txt" style="font-size:4.2rem">${esc(m.texto)}</span>`; }
     }
   }
   if (!/solo-emoji|es-sticker/.test(clases)) clases += ` de-${quien}`;
-  const tilde = mia && !m.borrado ? `<span class="tilde ${m.leido ? "leido" : ""}">${m.leido ? "🌹🌹" : "✓"}</span>` : "";
+  const tilde = mia && !m.borrado ? `<span class="tilde ${m.leido ? "leido" : ""}" aria-label="${m.leido ? "visto" : "enviado"}">${m.leido ? ROSITA + ROSITA : "✓"}</span>` : "";
   const b = h(`<div class="${clases}">${cont}<div class="pie">${horaDe(m.creado)}${tilde}</div></div>`);
   fila.append(b);
   const rs = reacs.get(m.id);
@@ -474,7 +484,7 @@ function armarCompositor() {
       <button class="icono" id="b-beso" aria-label="Mandar dos besos">💋</button>
       <textarea id="txt" rows="1" placeholder="Escribí algo lindo…"></textarea>
       <button class="icono" id="b-adj" aria-label="Adjuntar">📎</button>
-      <button class="icono" id="b-cam" aria-label="Cámara">📷</button>
+      <button class="icono" id="b-dados" aria-label="Tirar los dados">🎲</button>
     </div>
     <button class="enviar" id="b-env" aria-label="Grabar audio">🎤</button>
     <input type="file" id="f-gal" accept="image/*,video/*" multiple hidden>
@@ -498,8 +508,12 @@ function armarCompositor() {
     txt.value = ""; ajustar(); txt.focus();
     await enviar({ tipo: "texto", texto: dePares(t) });
   };
-  $("#b-adj").onclick = () => $("#f-gal").click();
-  $("#b-cam").onclick = () => $("#f-cam").click();
+  $("#b-adj").onclick = () => {
+    const el = hoja(`<h3>📎 Mandar</h3><div class="opciones"><button data-a="gal">🖼️ Foto o video de la galería</button><button data-a="cam">📷 Sacar una foto</button></div>`);
+    el.querySelector('[data-a="gal"]').onclick = () => { el.remove(); $("#f-gal").click(); };
+    el.querySelector('[data-a="cam"]').onclick = () => { el.remove(); $("#f-cam").click(); };
+  };
+  $("#b-dados").onclick = hojaDados;
   $("#b-st").onclick = hojaStickers;
   const beso = $("#b-beso");
   let tBeso = null, fueLatido = false;
@@ -797,6 +811,23 @@ function sonarLlegada() {
   } catch (_) {}
 }
 
+// ================= Dados para decidir =================
+function hojaDados() {
+  const el = hoja(`<h3>🎲 Dados para decidir</h3>
+    <p class="sub" style="margin:0 4px 10px">¿Para qué tiran? Si sale par, gana el sí 🌹 (o lo que acuerden).</p>
+    <input class="campo" id="d-para" maxlength="60" placeholder="quién elige la peli" style="max-width:none;margin-bottom:12px">
+    <button class="boton" id="d-tirar" style="width:100%">Tirar los dados</button>`);
+  const tirar = () => {
+    const r = new Uint32Array(2); crypto.getRandomValues(r);
+    const a = (r[0] % 6) + 1, b = (r[1] % 6) + 1;
+    const para = $("#d-para", el).value.trim();
+    el.remove(); vibrar([30, 40, 30, 40]);
+    enviar({ tipo: "sticker", texto: `🎲 ${a} y ${b}`, meta: { dados: [a, b], para } });
+  };
+  $("#d-tirar", el).onclick = tirar;
+  $("#d-para", el).addEventListener("keydown", (e) => { if (e.key === "Enter") tirar(); });
+}
+
 // ================= Latido =================
 let ultimoLatido = 0;
 function mandarLatido() {
@@ -879,8 +910,11 @@ function pantallaManual() {
     <p>Un <b>emoji solo</b> siempre se manda de a dos (un 😘 llega como 😘😘).</p>
     <h4>🎤 Audios, fotos y videos</h4>
     <p><b>🎤</b> (cuando no escribiste nada): empieza a grabar. ➤ lo manda, 🗑️ lo descarta. Máximo 5 minutos.</p>
-    <p><b>📎</b>: fotos o videos de la galería (videos hasta 50 MB). <b>📷</b>: sacar una foto en el momento.</p>
+    <p><b>📎</b>: fotos o videos de la galería (videos hasta 50 MB) o sacar una foto en el momento.</p>
     <p>Las fotos se comprimen solas para ahorrar espacio.</p>
+    <h4>🎲 Dados para decidir</h4>
+    <p><b>Tocar 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
+    <p><b>📎</b> ahora abre un menú con galería y cámara.</p>
     <h4>💋 Besos y latidos</h4>
     <p><b>Tocar 💋</b>: manda dos besos.</p>
     <p><b>Mantener 💋</b>: manda un latido. Al otro le vibra el celu con dos latidos y le aparece un corazón grande (o un aviso si no tiene la app abierta).</p>
@@ -892,8 +926,9 @@ function pantallaManual() {
     <p>Arriba del chat está su planetita. <b>La rosa abre 2 pétalos cada 2 días de racha</b> (hasta 12) y se cierra si un día no hablan los dos. Cada día hablando suma <b>una estrella</b>, y con 4 logros aparece <b>la panda</b>.</p>
     <p>Tocá el planeta para ver la racha, la mejor racha y todos los <b>logros</b> (todos con metas pares).</p>
     <h4>🎨 Cómo se ve</h4>
-    <p>Los <b>temas cambian solos</b>: Navidad, Año Nuevo, Reyes, San Valentín y sus cumples. El resto del año el cielo sigue la hora: amanecer, día, atardecer y noche.</p>
-    <p>Los mensajes de Gianna van en <b>rosa</b> y los de Nico en <b>blanco y negro</b>, como la panda. Cuando el otro lee, aparecen <b>🌹🌹</b> en lugar de ✓.</p>
+    <p>Los <b>temas cambian solos</b>: Navidad, Año Nuevo, Reyes, San Valentín y sus cumples (cambian los colores y lo que cae del cielo). El papel sigue la hora: amanecer, día, atardecer y noche.</p>
+    <p>El chat es un <b>cuaderno de charlas</b>: papel con renglones, trazo grueso y todo con forma de mensaje. De noche se vuelve un cuaderno oscuro.</p>
+    <p>Los mensajes de Gianna van en <b>rosa</b> y los de Nico en <b>blanco y negro</b>, como la panda. Cuando el otro lee, aparecen <b>dos rositas</b> en lugar de ✓. Mientras el otro escribe, aparecen corazoncitos.</p>
     <p>Menú ⋮ → <b>Fondo del chat</b>: una foto suya difuminada detrás (cada uno elige el suyo).</p>
     <h4>📅 Recuerdos</h4>
     <p>Algunos días, al abrir, aparece una tarjeta de <b>“un día como hoy”</b>: una foto o un mensaje de hace un mes, seis meses o un año.</p>
