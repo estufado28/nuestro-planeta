@@ -943,7 +943,7 @@ function pantallaManual() {
     <h4>🔥 GIFs</h4>
     <p>En 😊 está la pestaña <b>GIFs</b>: stickers animados (como los de TikTok) y GIFs, con buscador.</p>
     <h4>🖼️ Galería</h4>
-    <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente.</p>
+    <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás tus fotos para los dos (cada uno borra las que mandó).</p>
     <h4>🎲 Dados para decidir</h4>
     <p><b>Tocar 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
     <p><b>📎</b> ahora abre un menú con galería y cámara.</p>
@@ -1037,18 +1037,44 @@ async function suscribirPush(silencioso) {
 
 // ================= Galería =================
 async function pantallaGaleria() {
-  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="g-x" aria-label="Volver">←</button><b>Nuestras fotos</b><span class="g-cuenta" id="g-n"></span></div>
+  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="g-x" aria-label="Volver">←</button><b>Nuestras fotos</b><span class="g-cuenta" id="g-n"></span><button class="g-elegir" id="g-sel">Elegir</button></div>
     <div class="g-filtros"><button data-f="todo" class="activo">Todo</button><button data-f="foto">Fotos</button><button data-f="video">Videos</button></div>
-    <div class="galeria" id="gal"><p class="sub" style="text-align:center;margin:40px auto">Cargando fotos…</p></div></div>`);
+    <div class="galeria" id="gal"><p class="sub" style="text-align:center;margin:40px auto">Cargando fotos…</p></div>
+    <div class="g-accion" id="g-acc" hidden><span id="g-acc-n">Tocá tus fotos para elegirlas</span><button class="boton" id="g-borrar" disabled>🗑️ Borrar para los dos</button></div></div>`);
   document.body.append(el);
   $("#g-x", el).onclick = () => el.remove();
   const { data } = await sb.from("mensajes").select("id,tipo,archivo,creado,autor,meta").in("tipo", ["foto", "video"]).eq("borrado", false).order("creado", { ascending: false }).limit(600);
   const gal = $("#gal", el);
   if (!data?.length) { gal.innerHTML = `<div class="vacio">Todavía no hay fotos.<br>Las que se manden van a aparecer acá 📸</div>`; return; }
   const { data: firmadas } = await sb.storage.from("media").createSignedUrls(data.map((m) => m.archivo), 60 * 60 * 24 * 7);
-  const todos = data.map((m, i) => ({ ...m, u: firmadas?.[i]?.signedUrl })).filter((m) => m.u);
+  let todos = data.map((m, i) => ({ ...m, u: firmadas?.[i]?.signedUrl })).filter((m) => m.u);
+  let eligiendo = false, filtroActual = "todo";
+  const elegidas = new Set();
+  const acc = $("#g-acc", el), btnBorrar = $("#g-borrar", el);
+  const actualizarAccion = () => {
+    $("#g-acc-n", el).textContent = elegidas.size ? `${elegidas.size} elegida${elegidas.size === 1 ? "" : "s"}` : "Tocá tus fotos para elegirlas";
+    btnBorrar.disabled = !elegidas.size;
+  };
+  const quitar = (ids) => { todos = todos.filter((m) => !ids.includes(m.id)); pintar(filtroActual); };
+  $("#g-sel", el).onclick = () => {
+    eligiendo = !eligiendo; elegidas.clear();
+    $("#g-sel", el).textContent = eligiendo ? "Cancelar" : "Elegir";
+    acc.hidden = !eligiendo; el.classList.toggle("eligiendo", eligiendo);
+    actualizarAccion(); pintar(filtroActual);
+  };
+  btnBorrar.onclick = async () => {
+    const lista = todos.filter((m) => elegidas.has(m.id));
+    if (!lista.length || !confirmar(`¿Borrar ${lista.length === 1 ? "esta foto" : `estas ${lista.length} fotos`} para los dos? No se puede deshacer.`)) return;
+    btnBorrar.disabled = true;
+    let ok = 0;
+    for (const m of lista) if (await borrarFoto(m)) ok++;
+    toast(ok ? `Listo, ${ok === 1 ? "se borró 1 foto" : `se borraron ${ok} fotos`}` : "No se pudo borrar");
+    quitar(lista.map((m) => m.id));
+    $("#g-sel", el).click();
+  };
   todos.forEach((m) => urls.set(m.archivo, Promise.resolve(m.u)));
   const pintar = (filtro) => {
+    filtroActual = filtro;
     const lista = filtro === "todo" ? todos : todos.filter((m) => m.tipo === filtro);
     $("#g-n", el).textContent = `${lista.length}`;
     gal.innerHTML = "";
@@ -1065,16 +1091,37 @@ async function pantallaGaleria() {
         ? `<button class="g-celda" aria-label="Ver foto"><img loading="lazy" alt=""></button>`
         : `<button class="g-celda" aria-label="Ver video"><video preload="metadata" muted playsinline></video><span class="play">▶</span></button>`);
       b.firstChild.src = m.tipo === "video" ? m.u + "#t=0.5" : m.u;
-      b.onclick = () => abrirVisor(lista.map((x) => ({ u: x.u, tipo: x.tipo, capas: x.meta?.capas, fecha: x.creado, autor: x.autor })), i);
+      if (eligiendo && m.autor !== yo.id) b.classList.add("ajena");
+      if (elegidas.has(m.id)) b.classList.add("elegida");
+      b.onclick = () => {
+        if (eligiendo) {
+          if (m.autor !== yo.id) return toast(`Esa la mandó ${nombreDe(m.autor)}: solo puede borrarla quien la mandó`);
+          elegidas.has(m.id) ? elegidas.delete(m.id) : elegidas.add(m.id);
+          b.classList.toggle("elegida", elegidas.has(m.id)); actualizarAccion();
+          return;
+        }
+        abrirVisor(lista.map((x) => ({ id: x.id, archivo: x.archivo, u: x.u, tipo: x.tipo, capas: x.meta?.capas, fecha: x.creado, autor: x.autor })), i, (id) => quitar([id]));
+      };
       grilla.append(b);
     });
   };
-  el.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { el.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("activo", x === b)); pintar(b.dataset.f); });
+  el.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { el.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("activo", x === b)); elegidas.clear(); actualizarAccion(); pintar(b.dataset.f); });
   pintar("todo");
 }
+async function borrarFoto(m) {
+  const { error } = await sb.from("mensajes").update({ borrado: true }).eq("id", m.id);
+  if (error) return false;
+  const enChat = msgs.get(m.id);
+  if (enChat) { enChat.borrado = true; refrescarNodo(m.id); }
+  if (m.archivo) {
+    const { count } = await sb.from("stickers").select("id", { count: "exact", head: true }).eq("archivo", m.archivo);
+    if (!count) sb.storage.from("media").remove([m.archivo]);
+  }
+  return true;
+}
 function verMedia(u, tipo, capas) { abrirVisor([{ u, tipo, capas }], 0); }
-function abrirVisor(lista, i) {
-  const el = h(`<div class="visor"><button class="icono cerrar" aria-label="Cerrar">✕</button>
+function abrirVisor(lista, i, alBorrar) {
+  const el = h(`<div class="visor"><button class="icono cerrar" aria-label="Cerrar">✕</button><button class="icono v-borrar" aria-label="Borrar para los dos" hidden>🗑️</button>
     <button class="icono v-ant" aria-label="Anterior">‹</button><button class="icono v-sig" aria-label="Siguiente">›</button>
     <div class="v-cont"></div><div class="v-info"></div></div>`);
   const cont = el.querySelector(".v-cont"), info = el.querySelector(".v-info");
@@ -1088,6 +1135,7 @@ function abrirVisor(lista, i) {
     if (it.fecha) partes.push(new Date(it.fecha).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: TZ }));
     if (lista.length > 1) partes.push(`${i + 1} de ${lista.length}`);
     info.textContent = partes.join(" · ");
+    el.querySelector(".v-borrar").hidden = !(it.id && it.autor === yo.id);
     el.querySelector(".v-ant").hidden = i === 0;
     el.querySelector(".v-sig").hidden = i === lista.length - 1;
   };
@@ -1095,6 +1143,18 @@ function abrirVisor(lista, i) {
   el.querySelector(".v-ant").onclick = (e) => { e.stopPropagation(); mover(-1); };
   el.querySelector(".v-sig").onclick = (e) => { e.stopPropagation(); mover(1); };
   el.querySelector(".cerrar").onclick = () => el.remove();
+  el.querySelector(".v-borrar").onclick = async (e) => {
+    e.stopPropagation();
+    const it = lista[i];
+    if (!confirmar("¿Borrar esta foto para los dos? No se puede deshacer.")) return;
+    if (!(await borrarFoto(it))) return toast("No se pudo borrar");
+    toast("Foto borrada");
+    alBorrar?.(it.id);
+    lista.splice(i, 1);
+    if (!lista.length) return el.remove();
+    if (i >= lista.length) i = lista.length - 1;
+    pintar();
+  };
   el.addEventListener("click", (e) => { if (e.target === el || e.target === cont) el.remove(); });
   let x0 = null;
   el.addEventListener("pointerdown", (e) => { x0 = e.clientX; });

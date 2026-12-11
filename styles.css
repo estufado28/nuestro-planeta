@@ -406,3 +406,14 @@ img.sticker[style*="aspect-ratio"]{width:150px;height:auto;max-height:200px;obje
 .ed-modal{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.75);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
 .ed-modal textarea{width:100%;max-width:420px;background:transparent;border:0;outline:0;resize:none;text-align:center;font-family:"Gaegu","Comic Sans MS",cursive;font-weight:700;font-size:2.4rem;line-height:1.05}
 .visor{background:#0b0b0e}
+.g-elegir{padding:5px 12px;border-radius:999px;border:2px solid var(--tinta);background:var(--panel);font-weight:800;font-size:.85rem;margin-left:4px}
+.g-accion{display:flex;align-items:center;gap:10px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--panel);border-top:2.5px solid var(--tinta)}
+.g-accion span{flex:1;font-weight:700;font-size:.9rem}
+.g-accion .boton{padding:10px 16px;font-size:.95rem;background:#D11F45}
+.g-accion .boton:disabled{opacity:.45}
+.g-celda.elegida{outline:4px solid var(--acento);outline-offset:-4px}
+.g-celda.elegida::after{content:"✓";position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--acento);color:#fff;font-weight:900;display:grid;place-items:center;border:2px solid #fff}
+.eligiendo .g-celda.ajena{opacity:.4}
+.visor .v-borrar{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:2;background:rgba(255,255,255,.16)}
+[hidden]{display:none!important}
+#toast{color:#fff}
