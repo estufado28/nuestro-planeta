@@ -575,7 +575,7 @@ async function comprimirImagen(file, max = 1600, calidad = .82) {
 async function enviarArchivo(f) {
   if (f.type.startsWith("image/")) {
     let editada;
-    try { editada = await abrirEditor(f, { h, esc, paqueteStickers: () => paquete("garabato") }); }
+    try { editada = await abrirEditor(f, { h, esc, paquetes: listaPaquetes, paquete }); }
     catch (_) { editada = await comprimirImagen(f).then((r) => ({ ...r, capas: [] })).catch(() => null); }
     if (!editada) return;
     const marca = marcadorSubiendo("Enviando foto…");
@@ -667,10 +667,15 @@ async function hojaStickers() {
         enviar({ tipo: "sticker", texto: tipo === "gifs" ? "GIF" : "Sticker", meta: { giphy: { url: gif.url, w: gif.w, h: gif.h, tipo } } });
       }, h, esc);
     } else if (t === "pyr") {
-      const lista = await paquete("garabato");
+      const packs = await listaPaquetes();
+      const actual = localStorage.getItem("np-pack") || packs[0]?.id || "garabato";
+      const chips = h(`<div class="pack-chips">${packs.map((p) => `<button data-p="${esc(p.id)}" class="${p.id === actual ? "activo" : ""}">${esc(p.n)}</button>`).join("")}</div>`);
+      chips.querySelectorAll("[data-p]").forEach((b) => b.onclick = () => { localStorage.setItem("np-pack", b.dataset.p); mostrar("pyr"); });
+      g.append(chips);
+      const lista = await paquete(actual);
       lista.forEach((st) => {
-        const b = h(`<button title="${esc(st.t)}"><img src="stickers/garabato/${st.id}.webp" alt="${esc(st.t)}" loading="lazy"></button>`);
-        b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: st.t, meta: { pack: "garabato", id: st.id } }); };
+        const b = h(`<button title="${esc(st.t)}"><img src="stickers/${actual}/${st.id}.webp" alt="${esc(st.t)}" loading="lazy"></button>`);
+        b.onclick = () => { el.remove(); enviar({ tipo: "sticker", texto: st.t, meta: { pack: actual, id: st.id } }); };
         g.append(b);
       });
     } else if (t === "emo") {
@@ -702,6 +707,11 @@ async function hojaStickers() {
   mostrar("pyr");
 }
 const paquetes = {};
+let indicePaquetes = null;
+function listaPaquetes() {
+  if (!indicePaquetes) indicePaquetes = fetch("stickers/paquetes.json").then((r) => r.json()).catch(() => [{ id: "garabato", n: "Clásicos" }]);
+  return indicePaquetes;
+}
 async function paquete(nombre) {
   if (!paquetes[nombre]) paquetes[nombre] = fetch(`stickers/${nombre}/paquete.json`).then((r) => r.json()).catch(() => []);
   return paquetes[nombre];
@@ -951,7 +961,7 @@ function pantallaManual() {
     <p><b>Tocar 💋</b>: manda dos besos.</p>
     <p><b>Mantener 💋</b>: manda un latido. Al otro le vibra el celu con dos latidos y le aparece un corazón grande (o un aviso si no tiene la app abierta).</p>
     <h4>✨ Stickers</h4>
-    <p><b>😊</b> abre los stickers: <b>Panda y Rosa</b>, <b>Emojis</b> (salen dobles) y <b>Nuestros</b>, donde con ➕ hacen stickers con sus fotos. Mantené apretado uno de los suyos para sacarlo.</p>
+    <p><b>😊</b> abre los stickers: <b>Panda y Rosa</b> (con 4 paquetes: Clásicos, Comida, Juegos y Día a día), <b>Emojis</b> (salen dobles) y <b>Nuestros</b>, donde con ➕ hacen stickers con sus fotos. Mantené apretado uno de los suyos para sacarlo.</p>
     <h4>🌧️ Palabras mágicas</h4>
     <p>Algunas frases hacen llover cosas en la pantalla de los dos: <b>te amo / te quiero</b> → corazones · <b>buenas noches / a mimir</b> → estrellas · <b>te extraño</b> → pétalos · <b>feliz cumple / navidad / año</b> → confeti · <b>rosa / principito</b> → rosas · <b>panda</b> → pandas.</p>
     <h4>🪐 Nuestro planeta y logros</h4>

@@ -18,7 +18,7 @@ const FUENTE = `"Gaegu","Comic Sans MS","Chalkboard SE",cursive`;
 const BASE_TXT = 0.08, BASE_IMG = 0.32, BASE_EMO = 0.13;
 const cargarImg = (src) => new Promise((ok, mal) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 
-export async function abrirEditor(file, { h, esc, paqueteStickers }) {
+export async function abrirEditor(file, { h, esc, paquetes, paquete }) {
   // imagen de origen, limitada a 2000 px
   const bmp = await createImageBitmap(file);
   const k0 = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
@@ -29,7 +29,7 @@ export async function abrirEditor(file, { h, esc, paqueteStickers }) {
   let rot = 0, rec = { x: 0, y: 0, w: 1, h: 1 }, filtro = "normal";
   let trazos = [], items = [], historial = [];
   let herramienta = null, color = COLORES[2], grosor = GROSORES[1], sel = null;
-  let recTmp = null, proporcion = 0;
+  let recTmp = null, proporcion = 0, packActual = null;
   let cache = { rot: -1, c: null };
 
   const rotada = () => {
@@ -339,11 +339,18 @@ export async function abrirEditor(file, { h, esc, paqueteStickers }) {
         const mostrar = async (s) => {
           cont.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("activo", b.dataset.s === s));
           caja.innerHTML = ""; caja.className = "ed-st" + (s === "gif" ? "" : " grilla-st");
-          if (s === "pyr") (await paqueteStickers()).forEach((st) => {
-            const b = h(`<button aria-label="${esc(st.t)}"><img src="stickers/garabato/${st.id}.webp" alt=""></button>`);
-            b.onclick = () => agregar({ tipo: "img", src: `stickers/garabato/${st.id}.webp` });
-            caja.append(b);
-          });
+          if (s === "pyr") {
+            const packs = await paquetes();
+            const actual = packActual || packs[0]?.id || "garabato";
+            const chips = h(`<div class="pack-chips">${packs.map((p) => `<button data-p="${esc(p.id)}" class="${p.id === actual ? "activo" : ""}">${esc(p.n)}</button>`).join("")}</div>`);
+            chips.querySelectorAll("[data-p]").forEach((x) => x.onclick = () => { packActual = x.dataset.p; mostrar("pyr"); });
+            caja.append(chips);
+            (await paquete(actual)).forEach((st) => {
+              const bt = h(`<button aria-label="${esc(st.t)}"><img src="stickers/${actual}/${st.id}.webp" alt=""></button>`);
+              bt.onclick = () => agregar({ tipo: "img", src: `stickers/${actual}/${st.id}.webp` });
+              caja.append(bt);
+            });
+          }
           if (s === "emo") EMOJIS.forEach((e) => { const b = h(`<button>${e}</button>`); b.onclick = () => agregar({ tipo: "emoji", texto: e }); caja.append(b); });
           if (s === "gif") panelGiphy(caja, (g) => agregar({ tipo: "gif", src: g.url, ar: g.w / g.h }), h, esc);
         };
