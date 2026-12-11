@@ -3,4 +3,4 @@ export const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdX
 export const VAPID_PUBLIC = "BNaVfGQ9t8MdQBaORYzUHZ-Yq71t-iqO-7V4cgtrGDxngSqOWq8hQiT_wiNBXfIZEXeLW-yWqst8HQtV4SXy9TI";
 export const CUMPLE_NICO = "05-30";
 // Clave de GIPHY (developers.giphy.com). Vacía = GIFs desactivados
-export const GIPHY_KEY = "";
+export const GIPHY_KEY = "sZIzwZLy53SC49TmMkasyZmUX2lCMGQv";
