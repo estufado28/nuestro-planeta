@@ -3,6 +3,8 @@ import { SUPABASE_URL, SUPABASE_KEY, VAPID_PUBLIC } from "./config.js";
 import { TEMAS, temaDeHoy, bannerDeHoy, aplicarTema } from "./temas.js";
 import { signoDe, horoscopoHoy } from "./horoscopo.js";
 import { calcular, nuevos } from "./logros.js";
+import { abrirEditor } from "./editor.js";
+import { panelGiphy } from "./giphy.js";
 import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe } from "./efectos.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
@@ -316,11 +318,20 @@ function nodoMensaje(m) {
     if (m.tipo === "texto") {
       if (soloEmoji(m.texto) && !m.responde_a) clases += " solo-emoji";
       cont += `<span class="txt">${esc(m.texto)}</span>`;
-    } else if (m.tipo === "foto") cont += `<img class="media cargando" data-path="${esc(m.archivo)}" alt="Foto">`;
+    } else if (m.tipo === "foto") {
+      const capas = m.meta?.capas || [];
+      cont += capas.length
+        ? `<div class="foto-capas"><img class="media cargando" data-path="${esc(m.archivo)}" alt="Foto">${capasHTML(capas)}</div>`
+        : `<img class="media cargando" data-path="${esc(m.archivo)}" alt="Foto">`;
+    }
     else if (m.tipo === "video") cont += `<video class="media cargando" data-path="${esc(m.archivo)}" preload="metadata" controls playsinline></video>`;
     else if (m.tipo === "audio") cont += audioHTML(m);
     else if (m.tipo === "sticker") {
-      if (m.meta?.dados) {
+      if (m.meta?.giphy) {
+        const g = m.meta.giphy;
+        clases += " es-sticker";
+        cont += `<img class="sticker ${g.tipo === "gifs" ? "gif-rect" : ""}" src="${esc(g.url)}" alt="${esc(m.texto || "GIF")}" style="aspect-ratio:${Number(g.w) || 1}/${Number(g.h) || 1}" loading="lazy">`;
+      } else if (m.meta?.dados) {
         const [a, b] = m.meta.dados, suma = a + b;
         const res = a === b ? "¡Dobles!" : suma % 2 === 0 ? "¡Salió par!" : `Suma ${suma}`;
         clases += " es-dados";
@@ -343,7 +354,7 @@ function nodoMensaje(m) {
     x.src = u; x.onload = x.onloadeddata = () => x.classList.remove("cargando");
     if (x.tagName === "VIDEO") x.classList.remove("cargando");
   });
-  b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto"));
+  b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas));
   const cita = b.querySelector(".cita");
   if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
   if (m.tipo === "audio" && !m.borrado) activarAudio(b, m);
@@ -351,6 +362,10 @@ function nodoMensaje(m) {
   return fila;
 }
 
+function capasHTML(capas) {
+  return (capas || []).filter((c) => /^https:\/\/media\d*\.giphy\.com\//.test(c.src) || /^https:\/\/i\.giphy\.com\//.test(c.src)).map((c) =>
+    `<img class="capa" src="${esc(c.src)}" alt="" style="left:${Number(c.x) * 100}%;top:${Number(c.y) * 100}%;width:${Number(c.w) * 100}%;transform:translate(-50%,-50%) rotate(${Number(c.r) || 0}deg)">`).join("");
+}
 function urlFirmada(path) {
   if (!path) return Promise.resolve(null);
   if (!urls.has(path)) urls.set(path, sb.storage.from("media").createSignedUrl(path, 60 * 60 * 24 * 7).then(({ data }) => data?.signedUrl || null));
@@ -559,12 +574,17 @@ async function comprimirImagen(file, max = 1600, calidad = .82) {
 }
 async function enviarArchivo(f) {
   if (f.type.startsWith("image/")) {
+    let editada;
+    try { editada = await abrirEditor(f, { h, esc, paqueteStickers: () => paquete("garabato") }); }
+    catch (_) { editada = await comprimirImagen(f).then((r) => ({ ...r, capas: [] })).catch(() => null); }
+    if (!editada) return;
     const marca = marcadorSubiendo("Enviando foto…");
     try {
-      const { blob, w, h: hh } = await comprimirImagen(f);
-      const path = await subir(blob, "webp", "image/webp");
+      const path = await subir(editada.blob, "webp", "image/webp");
       marca.remove();
-      await enviar({ tipo: "foto", archivo: path, meta: { w, h: hh } });
+      const meta = { w: editada.w, h: editada.h };
+      if (editada.capas?.length) meta.capas = editada.capas;
+      await enviar({ tipo: "foto", archivo: path, meta });
     } catch (e) { marca.remove(); toast("No se pudo enviar la foto"); }
   } else if (f.type.startsWith("video/")) {
     if (f.size > 50 * 1024 * 1024) return toast("El video es muy pesado (máx. 50 MB). Probá uno más corto.", 4000);
@@ -634,13 +654,19 @@ async function grabarAudio() {
 // ---- stickers
 const EMOJIS = ["❤️", "🥰", "😘", "😍", "🫶", "🥺", "😂", "🤣", "😭", "😡", "😴", "🤗", "🙈", "😏", "🌹", "🌙", "⭐", "🦊", "🪐", "💌", "💋", "🔥", "🎄", "🎁", "🥂", "🎂", "👑", "🍕", "☕", "🧸", "🐱", "🐶"];
 async function hojaStickers() {
-  const el = hoja(`<div class="tabs"><button class="activo" data-t="pyr">🐼🌹 Panda y Rosa</button><button data-t="emo">Emojis</button><button data-t="nuestros">Nuestros</button></div><div class="grilla-st" id="g"></div>
+  const el = hoja(`<div class="tabs"><button class="activo" data-t="pyr">🐼🌹 Panda y Rosa</button><button data-t="gif">GIFs</button><button data-t="emo">Emojis</button><button data-t="nuestros">Nuestros</button></div><div class="grilla-st" id="g"></div>
     <input type="file" id="f-st" accept="image/*" hidden>`);
   const g = $("#g", el);
   const mostrar = async (t) => {
     el.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("activo", b.dataset.t === t));
     g.innerHTML = "";
-    if (t === "pyr") {
+    g.className = t === "gif" ? "" : "grilla-st";
+    if (t === "gif") {
+      panelGiphy(g, (gif, tipo) => {
+        el.remove();
+        enviar({ tipo: "sticker", texto: tipo === "gifs" ? "GIF" : "Sticker", meta: { giphy: { url: gif.url, w: gif.w, h: gif.h, tipo } } });
+      }, h, esc);
+    } else if (t === "pyr") {
       const lista = await paquete("garabato");
       lista.forEach((st) => {
         const b = h(`<button title="${esc(st.t)}"><img src="stickers/garabato/${st.id}.webp" alt="${esc(st.t)}" loading="lazy"></button>`);
@@ -912,6 +938,12 @@ function pantallaManual() {
     <p><b>🎤</b> (cuando no escribiste nada): empieza a grabar. ➤ lo manda, 🗑️ lo descarta. Máximo 5 minutos.</p>
     <p><b>📎</b>: fotos o videos de la galería (videos hasta 50 MB) o sacar una foto en el momento.</p>
     <p>Las fotos se comprimen solas para ahorrar espacio.</p>
+    <h4>🖌️ Editar fotos</h4>
+    <p>Cada foto que elegís (galería o cámara) se abre primero en el <b>editor</b>: <b>✏️ Dibujar</b> con colores y grosores, <b>Aa Texto</b> (doble toque para cambiarlo), <b>😊 Stickers</b> (Panda y Rosa, emojis y GIFs que quedan animados), <b>✂️ Recortar</b> y girar, y <b>🎨 Filtros</b>. Los textos y stickers se mueven con un dedo y se agrandan o giran con dos. <b>↶</b> deshace y <b>🗑️</b> borra lo elegido. Si no querés editar nada, tocá ➤ directo.</p>
+    <h4>🔥 GIFs</h4>
+    <p>En 😊 está la pestaña <b>GIFs</b>: stickers animados (como los de TikTok) y GIFs, con buscador.</p>
+    <h4>🖼️ Galería</h4>
+    <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente.</p>
     <h4>🎲 Dados para decidir</h4>
     <p><b>Tocar 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
     <p><b>📎</b> ahora abre un menú con galería y cámara.</p>
@@ -1005,26 +1037,70 @@ async function suscribirPush(silencioso) {
 
 // ================= Galería =================
 async function pantallaGaleria() {
-  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="g-x">←</button><b>Nuestras fotos</b></div><div class="galeria" id="gal"></div></div>`);
+  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="g-x" aria-label="Volver">←</button><b>Nuestras fotos</b><span class="g-cuenta" id="g-n"></span></div>
+    <div class="g-filtros"><button data-f="todo" class="activo">Todo</button><button data-f="foto">Fotos</button><button data-f="video">Videos</button></div>
+    <div class="galeria" id="gal"><p class="sub" style="text-align:center;margin:40px auto">Cargando fotos…</p></div></div>`);
   document.body.append(el);
   $("#g-x", el).onclick = () => el.remove();
-  const { data } = await sb.from("mensajes").select("id,tipo,archivo").in("tipo", ["foto", "video"]).eq("borrado", false).order("creado", { ascending: false }).limit(500);
+  const { data } = await sb.from("mensajes").select("id,tipo,archivo,creado,autor,meta").in("tipo", ["foto", "video"]).eq("borrado", false).order("creado", { ascending: false }).limit(600);
   const gal = $("#gal", el);
-  if (!data?.length) { gal.append(h(`<div class="vacio">Todavía no hay fotos.<br>Las que se manden van a aparecer acá 📸</div>`)); return; }
+  if (!data?.length) { gal.innerHTML = `<div class="vacio">Todavía no hay fotos.<br>Las que se manden van a aparecer acá 📸</div>`; return; }
   const { data: firmadas } = await sb.storage.from("media").createSignedUrls(data.map((m) => m.archivo), 60 * 60 * 24 * 7);
-  data.forEach((m, i) => {
-    const u = firmadas?.[i]?.signedUrl; if (!u) return;
-    urls.set(m.archivo, Promise.resolve(u));
-    const b = h(m.tipo === "foto" ? `<button><img loading="lazy" alt="Foto"></button>` : `<button><video preload="metadata" muted playsinline></video><span class="play">▶</span></button>`);
-    b.firstChild.src = m.tipo === "video" ? u + "#t=0.5" : u;
-    b.onclick = () => verMedia(u, m.tipo);
-    gal.append(b);
-  });
+  const todos = data.map((m, i) => ({ ...m, u: firmadas?.[i]?.signedUrl })).filter((m) => m.u);
+  todos.forEach((m) => urls.set(m.archivo, Promise.resolve(m.u)));
+  const pintar = (filtro) => {
+    const lista = filtro === "todo" ? todos : todos.filter((m) => m.tipo === filtro);
+    $("#g-n", el).textContent = `${lista.length}`;
+    gal.innerHTML = "";
+    if (!lista.length) { gal.innerHTML = `<div class="vacio">No hay ${filtro === "video" ? "videos" : "fotos"} todavía.</div>`; return; }
+    let mesActual = null, grilla = null;
+    lista.forEach((m, i) => {
+      const mes = new Date(m.creado).toLocaleDateString("es-AR", { month: "long", year: "numeric", timeZone: TZ });
+      if (mes !== mesActual) {
+        mesActual = mes;
+        gal.append(h(`<h4 class="g-mes">${esc(mes.charAt(0).toUpperCase() + mes.slice(1))}</h4>`));
+        grilla = h(`<div class="g-grilla"></div>`); gal.append(grilla);
+      }
+      const b = h(m.tipo === "foto"
+        ? `<button class="g-celda" aria-label="Ver foto"><img loading="lazy" alt=""></button>`
+        : `<button class="g-celda" aria-label="Ver video"><video preload="metadata" muted playsinline></video><span class="play">▶</span></button>`);
+      b.firstChild.src = m.tipo === "video" ? m.u + "#t=0.5" : m.u;
+      b.onclick = () => abrirVisor(lista.map((x) => ({ u: x.u, tipo: x.tipo, capas: x.meta?.capas, fecha: x.creado, autor: x.autor })), i);
+      grilla.append(b);
+    });
+  };
+  el.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => { el.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("activo", x === b)); pintar(b.dataset.f); });
+  pintar("todo");
 }
-function verMedia(u, tipo) {
-  const el = h(`<div class="visor"><button class="icono cerrar">✕</button>${tipo === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="Foto">`}</div>`);
-  el.onclick = (e) => { if (e.target === el || e.target.classList.contains("cerrar") || e.target.tagName === "IMG") el.remove(); };
+function verMedia(u, tipo, capas) { abrirVisor([{ u, tipo, capas }], 0); }
+function abrirVisor(lista, i) {
+  const el = h(`<div class="visor"><button class="icono cerrar" aria-label="Cerrar">✕</button>
+    <button class="icono v-ant" aria-label="Anterior">‹</button><button class="icono v-sig" aria-label="Siguiente">›</button>
+    <div class="v-cont"></div><div class="v-info"></div></div>`);
+  const cont = el.querySelector(".v-cont"), info = el.querySelector(".v-info");
+  const pintar = () => {
+    const it = lista[i];
+    cont.innerHTML = it.tipo === "video"
+      ? `<video src="${esc(it.u)}" controls autoplay playsinline></video>`
+      : `<div class="v-marco"><img src="${esc(it.u)}" alt="Foto">${capasHTML(it.capas)}</div>`;
+    const partes = [];
+    if (it.autor) partes.push(nombreDe(it.autor));
+    if (it.fecha) partes.push(new Date(it.fecha).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: TZ }));
+    if (lista.length > 1) partes.push(`${i + 1} de ${lista.length}`);
+    info.textContent = partes.join(" · ");
+    el.querySelector(".v-ant").hidden = i === 0;
+    el.querySelector(".v-sig").hidden = i === lista.length - 1;
+  };
+  const mover = (d) => { const n = i + d; if (n >= 0 && n < lista.length) { i = n; pintar(); } };
+  el.querySelector(".v-ant").onclick = (e) => { e.stopPropagation(); mover(-1); };
+  el.querySelector(".v-sig").onclick = (e) => { e.stopPropagation(); mover(1); };
+  el.querySelector(".cerrar").onclick = () => el.remove();
+  el.addEventListener("click", (e) => { if (e.target === el || e.target === cont) el.remove(); });
+  let x0 = null;
+  el.addEventListener("pointerdown", (e) => { x0 = e.clientX; });
+  el.addEventListener("pointerup", (e) => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 60) mover(dx < 0 ? 1 : -1); });
   document.body.append(el);
+  pintar();
 }
 
 // ================= Horóscopo =================
