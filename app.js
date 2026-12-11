@@ -421,7 +421,7 @@ function menuMensaje(m) {
       <button data-a="resp">↩️ Responder</button>
       ${m.tipo === "texto" ? `<button data-a="copiar">📋 Copiar</button>` : ""}
       ${m.tipo === "foto" ? `<button data-a="sticker">✨ Guardar como sticker</button>` : ""}
-      ${mia ? `<button data-a="borrar" style="color:#ff8a8a">🗑️ Borrar para los dos</button>` : ""}
+      ${mia || m.tipo === "foto" || m.tipo === "video" ? `<button data-a="borrar" style="color:#ff8a8a">🗑️ Borrar para los dos</button>` : ""}
     </div>`);
   el.querySelectorAll("[data-e]").forEach((b) => b.onclick = () => { el.remove(); reaccionar(m, b.dataset.e); });
   el.querySelectorAll("[data-a]").forEach((b) => b.onclick = async () => {
@@ -943,7 +943,7 @@ function pantallaManual() {
     <h4>🔥 GIFs</h4>
     <p>En 😊 está la pestaña <b>GIFs</b>: stickers animados (como los de TikTok) y GIFs, con buscador.</p>
     <h4>🖼️ Galería</h4>
-    <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás tus fotos para los dos (cada uno borra las que mandó).</p>
+    <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
     <h4>🎲 Dados para decidir</h4>
     <p><b>Tocar 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
     <p><b>📎</b> ahora abre un menú con galería y cámara.</p>
@@ -1052,7 +1052,7 @@ async function pantallaGaleria() {
   const elegidas = new Set();
   const acc = $("#g-acc", el), btnBorrar = $("#g-borrar", el);
   const actualizarAccion = () => {
-    $("#g-acc-n", el).textContent = elegidas.size ? `${elegidas.size} elegida${elegidas.size === 1 ? "" : "s"}` : "Tocá tus fotos para elegirlas";
+    $("#g-acc-n", el).textContent = elegidas.size ? `${elegidas.size} elegida${elegidas.size === 1 ? "" : "s"}` : "Tocá las fotos para elegirlas";
     btnBorrar.disabled = !elegidas.size;
   };
   const quitar = (ids) => { todos = todos.filter((m) => !ids.includes(m.id)); pintar(filtroActual); };
@@ -1091,11 +1091,9 @@ async function pantallaGaleria() {
         ? `<button class="g-celda" aria-label="Ver foto"><img loading="lazy" alt=""></button>`
         : `<button class="g-celda" aria-label="Ver video"><video preload="metadata" muted playsinline></video><span class="play">▶</span></button>`);
       b.firstChild.src = m.tipo === "video" ? m.u + "#t=0.5" : m.u;
-      if (eligiendo && m.autor !== yo.id) b.classList.add("ajena");
       if (elegidas.has(m.id)) b.classList.add("elegida");
       b.onclick = () => {
         if (eligiendo) {
-          if (m.autor !== yo.id) return toast(`Esa la mandó ${nombreDe(m.autor)}: solo puede borrarla quien la mandó`);
           elegidas.has(m.id) ? elegidas.delete(m.id) : elegidas.add(m.id);
           b.classList.toggle("elegida", elegidas.has(m.id)); actualizarAccion();
           return;
@@ -1135,7 +1133,7 @@ function abrirVisor(lista, i, alBorrar) {
     if (it.fecha) partes.push(new Date(it.fecha).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: TZ }));
     if (lista.length > 1) partes.push(`${i + 1} de ${lista.length}`);
     info.textContent = partes.join(" · ");
-    el.querySelector(".v-borrar").hidden = !(it.id && it.autor === yo.id);
+    el.querySelector(".v-borrar").hidden = !it.id;
     el.querySelector(".v-ant").hidden = i === 0;
     el.querySelector(".v-sig").hidden = i === lista.length - 1;
   };
