@@ -501,3 +501,30 @@ img.sticker[style*="aspect-ratio"]{width:150px;height:auto;max-height:200px;obje
 .jg-lista small{color:var(--suave);font-weight:700}
 .jg-error{color:#D11F45;font-weight:800;margin:0 0 6px}
 .zumbido-cartel{white-space:nowrap}
+/* ===== Música ===== */
+.burbuja.es-musica{padding:8px 10px;min-width:230px}
+.mu-tarjeta{display:flex;flex-direction:column;gap:8px}
+.mu-cab{display:flex;align-items:center;gap:10px}
+.mu-cab img,.mu-fila img,.mu-sin{width:56px;height:56px;border-radius:10px;border:2px solid currentColor;object-fit:cover;flex:none;display:grid;place-items:center;font-size:1.5rem}
+.mu-info{min-width:0;flex:1}
+.mu-info b{display:block;font-size:1rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mu-info small{display:block;opacity:.8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mu-acciones{display:flex;gap:6px;flex-wrap:wrap}
+.mu-acciones button{padding:5px 10px;border-radius:999px;border:2px solid currentColor;font-weight:800;font-size:.8rem;background:rgba(255,255,255,.16)}
+.mu-embed iframe{border-radius:12px;display:block}
+.mu-abrir{display:inline-block;margin-top:4px;font-weight:800;font-size:.8rem;color:inherit}
+.mu-cuerpo{display:flex;flex-direction:column;gap:8px;min-height:200px}
+.mu-res{display:flex;flex-direction:column;gap:6px}
+.mu-fila{display:flex;align-items:center;gap:10px;padding:6px;border-radius:14px;background:var(--velo);cursor:pointer}
+.mu-fila img,.mu-fila .mu-sin{width:48px;height:48px;border-color:var(--tinta)}
+.mu-mandar{width:40px;height:40px;border-radius:50%;background:var(--acento);color:#fff;border:2px solid var(--tinta);font-size:1.1rem;flex:none}
+.mu-mini{display:flex;gap:4px}
+.mu-mini button{width:36px;height:36px;border-radius:50%;border:2px solid var(--tinta);background:var(--panel)}
+.mu-firma{font-size:.75rem;color:var(--suave);font-weight:700;margin:10px 4px 0}
+.mu-propuesta{text-align:center}
+.mu-propuesta img{width:140px;height:140px;border-radius:16px;border:2.5px solid var(--tinta);object-fit:cover}
+.mu-botones{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.mu-cuenta{position:fixed;inset:0;z-index:90;background:rgba(10,10,14,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;animation:fundido .2s}
+.mu-cuenta p{font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.8rem;font-weight:700;margin:0}
+.mu-cuenta b{font-family:"Gaegu","Comic Sans MS",cursive;font-size:7rem;line-height:1;color:#FF3D5E}
+.mu-cuenta small{font-weight:800;opacity:.8}

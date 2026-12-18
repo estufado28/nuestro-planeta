@@ -7,6 +7,7 @@ import { abrirEditor } from "./editor.js";
 import { panelGiphy } from "./giphy.js";
 import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe, efectoZumbido } from "./efectos.js";
 import { JUEGOS, crearPartida, abrirJuego, tarjetaHTML, nombreJuego } from "./juegos.js";
+import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
 const app = document.getElementById("app");
@@ -301,7 +302,7 @@ const soloEmoji = (t) => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{
 function resumen(m) {
   if (!m) return "Mensaje";
   if (m.borrado) return "Mensaje eliminado";
-  return { foto: "📷 Foto", audio: "🎤 Audio", video: "🎬 Video", sticker: m.texto || "✨ Sticker", juego: m.texto || "🎮 Juego" }[m.tipo] || m.texto || "";
+  return { foto: "📷 Foto", audio: "🎤 Audio", video: "🎬 Video", sticker: m.texto || "✨ Sticker", juego: m.texto || "🎮 Juego", musica: m.texto || "🎵 Canción" }[m.tipo] || m.texto || "";
 }
 function nombreDe(id) { const p = perfiles.find((x) => x.id === id); return p ? NOMBRE[p.usuario] : ""; }
 
@@ -319,6 +320,9 @@ function nodoMensaje(m) {
     if (m.tipo === "texto") {
       if (soloEmoji(m.texto) && !m.responde_a) clases += " solo-emoji";
       cont += `<span class="txt">${esc(m.texto)}</span>`;
+    } else if (m.tipo === "musica" && m.meta?.spotify) {
+      clases += " es-musica";
+      cont += tarjetaMusicaHTML(m.meta.spotify, esc);
     } else if (m.tipo === "juego") {
       clases += " es-juego";
       const pj = partidas.get(m.meta?.partida);
@@ -364,6 +368,7 @@ function nodoMensaje(m) {
   const cita = b.querySelector(".cita");
   if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
   if (m.tipo === "audio" && !m.borrado) activarAudio(b, m);
+  if (m.tipo === "musica" && m.meta?.spotify && !m.borrado) activarTarjetaMusica(b, m.meta.spotify, ctxMusica());
   if (m.tipo === "juego" && !m.borrado) b.addEventListener("click", (ev) => { if (ev.target.closest(".jg-abrir")) { const pj = partidas.get(m.meta?.partida); if (pj) abrirPartida(pj); } });
   if (!m.borrado) gestos(b, m);
   return fila;
@@ -528,6 +533,8 @@ function armarCompositor() {
     const t = txt.value.trim();
     if (!t) return grabarAudio();
     txt.value = ""; ajustar(); txt.focus();
+    const cmd = t.match(/^\/(musica|música|m)\b\s*(.*)$/i);
+    if (cmd) { cmd[2].trim() ? compartirPorComando(ctxMusica(), cmd[2].trim()) : hojaMusica(ctxMusica()); return; }
     await enviar({ tipo: "texto", texto: dePares(t) });
   };
   $("#b-adj").onclick = () => {
@@ -756,6 +763,9 @@ function conectarTiempoReal() {
       actualizarEstado();
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "partidas" }, ({ new: n }) => { if (n?.id) alActualizarPartida(n); })
+    .on("broadcast", { event: "musica-juntos" }, ({ payload }) => payload?.s && recibirPropuesta(ctxMusica(), payload))
+    .on("broadcast", { event: "musica-ok" }, ({ payload }) => payload?.s && cuentaYAbrir(ctxMusica(), payload.s, payload.t))
+    .on("broadcast", { event: "musica-no" }, () => toast(`${otro ? NOMBRE[otro.usuario] : ""} ahora no puede 🙈`))
     .on("broadcast", { event: "zumbido" }, ({ payload }) => efectoZumbido(payload?.tipo, `${otro ? NOMBRE[otro.usuario] : ""} te mandó un ${payload?.tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`))
     .on("broadcast", { event: "latido" }, () => latidoGrande(`${otro ? NOMBRE[otro.usuario] : ""} está pensando en vos`))
     .on("broadcast", { event: "escribiendo" }, () => {
@@ -918,13 +928,13 @@ function hojaMas() {
     <button data-a="juegos">🎮 Jugar a algo</button>
     <button data-a="dados">🎲 Dados para decidir</button>
     <button data-a="zumbido">${esNico ? "🐼 Mandar un pisotón de panda" : "🌹 Mandar un sacudón de rosa"}</button>
-    <button data-a="musica">🎵 Música juntos <small style="opacity:.6">(muy pronto)</small></button></div>`);
+    <button data-a="musica">🎵 Música (buscar, escuchar juntos y nuestra lista)</button></div>`);
   el.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
     el.remove();
     if (b.dataset.a === "juegos") hojaJuegos();
     if (b.dataset.a === "dados") hojaDados();
     if (b.dataset.a === "zumbido") mandarZumbido();
-    if (b.dataset.a === "musica") toast("La música la estamos armando 🎵");
+    if (b.dataset.a === "musica") hojaMusica(ctxMusica());
   });
 }
 let ultimoZumbido = 0;
@@ -935,6 +945,17 @@ function mandarZumbido() {
   efectoZumbido(tipo, tipo === "panda" ? "¡Pisotón enviado!" : "¡Sacudón enviado!");
   canal?.send({ type: "broadcast", event: "zumbido", payload: { tipo } });
   if (!otroOnline) sb.functions.invoke("notificar", { body: { aviso: `te mandó un ${tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`, fuerte: true } }).catch(() => {});
+}
+
+// ================= Música =================
+function ctxMusica() {
+  return {
+    sb, h, esc, toast, enviar, hoja, confirmar, yo,
+    canal: () => canal,
+    otroOnline: () => otroOnline,
+    nombreOtro: () => (otro ? NOMBRE[otro.usuario] : yo.usuario === "nico" ? "Gianna" : "Nico"),
+    avisar: (texto) => sb.functions.invoke("notificar", { body: { aviso: texto } }).catch(() => {}),
+  };
 }
 
 // ================= Latido =================
@@ -1029,6 +1050,8 @@ function pantallaManual() {
     <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
     <h4>🎮 Juegos</h4>
     <p>Tocá <b>➕</b> → <b>Jugar a algo</b>: <b>Ta-te-ti</b>, <b>4 en línea</b>, <b>Ahorcado</b> (si se equivoca, la rosa pierde pétalos), <b>Memotest</b> con stickers de Panda y Rosa, <b>Tutti frutti</b> (el primero que termina dice ¡Basta! y el otro tiene 60 segundos) y <b>Preguntas</b> para conocerse, que se revelan cuando responden los dos. Cada partida queda como tarjeta en el chat; se puede jugar aunque el otro conteste horas después. Al terminar aparece <b>Revancha</b>.</p>
+    <h4>🎵 Música</h4>
+    <p><b>➕ → Música</b> o escribí <b>/musica</b> y el nombre del tema (por ejemplo <b>/musica la bachata manuel turizo</b>) y se comparte directo. Cada canción llega como tarjeta: <b>▶ Escuchar</b> la reproduce ahí (completa si tenés la sesión de Spotify abierta en Chrome; si no, un pedacito), <b>🎧 Juntos</b> le propone al otro escucharla: si acepta, cuenta 3, 2, 1 y arranca en el Spotify de los dos a la vez, y <b>➕ Lista</b> la guarda en <b>Nuestra lista</b>.</p>
     <h4>📳 Zumbido</h4>
     <p><b>➕</b> → Nico manda un <b>pisotón de panda</b> (la panda salta a la pantalla y pega dos pisotones) y Gianna un <b>sacudón de rosa</b> (dos sacudones y lluvia de pétalos). Si el otro no tiene la app abierta, le llega un aviso.</p>
     <h4>🎲 Dados para decidir</h4>
