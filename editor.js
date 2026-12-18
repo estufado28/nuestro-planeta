@@ -19,9 +19,9 @@ const BASE_TXT = 0.08, BASE_IMG = 0.32, BASE_EMO = 0.13;
 const cargarImg = (src) => new Promise((ok, mal) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 
 export async function abrirEditor(file, { h, esc, paquetes, paquete }) {
-  // imagen de origen, limitada a 2000 px
+  // imagen de origen, limitada a 4096 px (la versión HD es para el zoom)
   const bmp = await createImageBitmap(file);
-  const k0 = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const k0 = Math.min(1, 4096 / Math.max(bmp.width, bmp.height));
   const fuente = document.createElement("canvas");
   fuente.width = Math.round(bmp.width * k0); fuente.height = Math.round(bmp.height * k0);
   fuente.getContext("2d").drawImage(bmp, 0, 0, fuente.width, fuente.height);
@@ -361,9 +361,19 @@ export async function abrirEditor(file, { h, esc, paquetes, paquete }) {
 
     // ---------- exportar ----------
     async function exportar() {
+      const normal = await dibujarFinal(1600, 0.85);
+      const rc = rotada();
+      const lado = Math.max(rc.width * rec.w, rc.height * rec.h);
+      // si la foto tiene bastante más detalle, se guarda también una versión grande para el zoom
+      if (lado > 1600 * 1.2) {
+        try { const g = await dibujarFinal(4096, 0.9); normal.hd = { blob: g.blob, w: g.w, h: g.h }; } catch (_) {}
+      }
+      return normal;
+    }
+    async function dibujarFinal(max, calidad) {
       const rc = rotada();
       const pw = rc.width * rec.w, ph = rc.height * rec.h;
-      const k = Math.min(1, 1600 / Math.max(pw, ph));
+      const k = Math.min(1, max / Math.max(pw, ph));
       const OW = Math.round(pw * k), OH = Math.round(ph * k);
       const c = document.createElement("canvas"); c.width = OW; c.height = OH;
       const x = c.getContext("2d");
@@ -390,7 +400,7 @@ export async function abrirEditor(file, { h, esc, paquetes, paquete }) {
         }
         x.restore();
       }
-      const blob = await new Promise((r) => c.toBlob(r, "image/webp", 0.85));
+      const blob = await new Promise((r) => c.toBlob(r, "image/webp", calidad));
       return { blob, w: OW, h: OH, capas };
     }
 

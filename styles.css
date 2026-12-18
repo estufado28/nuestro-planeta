@@ -817,3 +817,12 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 #splash .intro-rosa .r2{opacity:0;animation:rosaAbre .7s .8s cubic-bezier(.2,1.5,.4,1) forwards;transform-origin:50% 100%}
 @keyframes capulloSale{to{opacity:0;scale:1.08}}
 @keyframes rosaAbre{0%{opacity:0;scale:.6}100%{opacity:1;scale:1}}
+
+/* Zoom de fotos */
+.visor .v-cont{position:relative;width:100%;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.visor .v-zona{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;touch-action:none;overflow:hidden}
+.visor .v-marco{transform-origin:0 0}
+.visor .v-marco img{max-width:100vw;max-height:calc(100dvh - 90px);object-fit:contain;-webkit-user-drag:none;user-select:none}
+.visor .v-nitido{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1;opacity:0;transition:opacity .12s}
+.visor.con-zoom .v-info,.visor.con-zoom .v-ant,.visor.con-zoom .v-sig{opacity:0;pointer-events:none}
+.visor .v-info{transition:opacity .2s}

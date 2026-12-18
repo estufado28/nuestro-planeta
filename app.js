@@ -8,6 +8,7 @@ import { panelGiphy } from "./giphy.js";
 import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe, efectoZumbido, HABITANTES } from "./efectos.js";
 import { JUEGOS, crearPartida, abrirJuego, tarjetaHTML, nombreJuego } from "./juegos.js";
 import * as G from "./gadgets.js";
+import { activarZoom } from "./zoom.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
@@ -388,7 +389,7 @@ function nodoMensaje(m) {
   b.querySelectorAll("img.cap-foto").forEach((img) => img.onclick = (e) => { e.stopPropagation(); verMedia(img.src, "foto"); });
   if (m.tipo === "encuesta" && !m.borrado) G.activarEncuesta(b, m, ctxG());
   if (m.tipo === "capsula" && !m.borrado) G.activarCapsula(b, m, ctxG());
-  b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas));
+  b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas, m.meta?.hd));
   const cita = b.querySelector(".cita");
   if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
   if (m.tipo === "audio" && !m.borrado) activarAudio(b, m);
@@ -625,13 +626,20 @@ async function enviarArchivo(f) {
   if (f.type.startsWith("image/")) {
     let editada;
     try { editada = await abrirEditor(f, { h, esc, paquetes: listaPaquetes, paquete }); }
-    catch (_) { editada = await comprimirImagen(f).then((r) => ({ ...r, capas: [] })).catch(() => null); }
+    catch (_) {
+      editada = await comprimirImagen(f).then((r) => ({ ...r, capas: [] })).catch(() => null);
+      if (editada) { const g = await comprimirImagen(f, 4096, .9).catch(() => null); if (g && Math.max(g.w, g.h) > 1600 * 1.2) editada.hd = g; }
+    }
     if (!editada) return;
     const marca = marcadorSubiendo("Enviando foto…");
     try {
       const path = await subir(editada.blob, "webp", "image/webp");
+      // versión grande para el zoom (si falla, la foto igual se manda)
+      let hd = null;
+      if (editada.hd) hd = await subir(editada.hd.blob, "webp", "image/webp").catch(() => null);
       marca.remove();
       const meta = { w: editada.w, h: editada.h };
+      if (hd) meta.hd = hd;
       if (editada.capas?.length) meta.capas = editada.capas;
       await enviar({ tipo: "foto", archivo: path, meta });
     } catch (e) { marca.remove(); toast("No se pudo enviar la foto"); }
@@ -1203,6 +1211,8 @@ function pantallaManual() {
     <h4>🎬 Animaciones</h4>
     <p>La tira de arriba junta el planeta, la cuenta regresiva, la pregunta del día y la fecha especial: se desliza de costado. Las hojas de abajo se cierran tocando afuera o <b>arrastrándolas hacia abajo</b>. Si una cápsula del tiempo ya se abrió, tocá <b>Abrir la carta</b> y se abre como un sobre de verdad.</p>
     <p><b>Menú ⋮ → Animaciones y efectos</b>: animaciones normales o reducidas (sin partículas ni movimientos), si el zumbido hace temblar la pantalla, y cada cuánto aparece la rosa al entrar.</p>
+    <h4>🔍 Zoom en las fotos</h4>
+    <p>Tocá una foto para verla grande. Pellizcá con dos dedos para acercar (hasta 10 veces), arrastrá con un dedo para moverte y tocá dos veces seguidas para acercar o volver. Mientras hacés zoom la foto se ve un poquito borrosa y, al soltar, se vuelve a dibujar nítida. Las fotos nuevas se guardan también en alta calidad, así que se pueden acercar mucho más sin que se pixelen.</p>
     <h4>📊 Encuestas</h4>
     <p><b>➕ → Encuesta de a dos</b>: escribís la pregunta y hasta 6 opciones. Cada uno toca la suya (se ve con 🌙 y 🌹). Si coinciden, ¡festejo!; si no, a definir con los dados. Tocando de nuevo tu opción, sacás el voto.</p>
     <h4>🖍️ Dibujitos</h4>
@@ -1373,7 +1383,7 @@ async function pantallaGaleria() {
           b.classList.toggle("elegida", elegidas.has(m.id)); actualizarAccion();
           return;
         }
-        abrirVisor(lista.map((x) => ({ id: x.id, archivo: x.archivo, u: x.u, tipo: x.tipo, capas: x.meta?.capas, fecha: x.creado, autor: x.autor })), i, (id) => quitar([id]));
+        abrirVisor(lista.map((x) => ({ id: x.id, archivo: x.archivo, u: x.u, tipo: x.tipo, capas: x.meta?.capas, hd: x.meta?.hd, fecha: x.creado, autor: x.autor })), i, (id) => quitar([id]));
       };
       grilla.append(b);
     });
@@ -1382,6 +1392,7 @@ async function pantallaGaleria() {
   pintar("todo");
 }
 async function borrarFoto(m) {
+  const hd = m.hd || m.meta?.hd;
   const { error } = await sb.from("mensajes").update({ borrado: true }).eq("id", m.id);
   if (error) return false;
   const enChat = msgs.get(m.id);
@@ -1390,19 +1401,26 @@ async function borrarFoto(m) {
     const { count } = await sb.from("stickers").select("id", { count: "exact", head: true }).eq("archivo", m.archivo);
     if (!count) sb.storage.from("media").remove([m.archivo]);
   }
+  if (hd) sb.storage.from("media").remove([hd]);
   return true;
 }
-function verMedia(u, tipo, capas) { abrirVisor([{ u, tipo, capas }], 0); }
+function verMedia(u, tipo, capas, hd) { abrirVisor([{ u, tipo, capas, hd }], 0); }
 function abrirVisor(lista, i, alBorrar) {
   const el = h(`<div class="visor"><button class="icono cerrar" aria-label="Cerrar">✕</button><button class="icono v-borrar" aria-label="Borrar para los dos" hidden>🗑️</button>
     <button class="icono v-ant" aria-label="Anterior">‹</button><button class="icono v-sig" aria-label="Siguiente">›</button>
     <div class="v-cont"></div><div class="v-info"></div></div>`);
   const cont = el.querySelector(".v-cont"), info = el.querySelector(".v-info");
+  let zoom = null;
   const pintar = () => {
     const it = lista[i];
+    zoom?.destruir(); zoom = null;
     cont.innerHTML = it.tipo === "video"
       ? `<video src="${esc(it.u)}" controls autoplay playsinline></video>`
-      : `<div class="v-marco"><img src="${esc(it.u)}" alt="Foto">${capasHTML(it.capas)}</div>`;
+      : `<div class="v-zona"><div class="v-marco"><img src="${esc(it.u)}" alt="Foto">${capasHTML(it.capas)}</div></div>`;
+    if (it.tipo !== "video") {
+      const marco = cont.querySelector(".v-marco");
+      zoom = activarZoom(el, marco, marco.querySelector("img"), { pedirHD: it.hd ? () => urlFirmada(it.hd) : null, conCapas: !!it.capas?.length });
+    }
     const partes = [];
     if (it.autor) partes.push(nombreDe(it.autor));
     if (it.fecha) partes.push(new Date(it.fecha).toLocaleDateString("es-AR", { day: "numeric", month: "long", timeZone: TZ }));
@@ -1428,10 +1446,16 @@ function abrirVisor(lista, i, alBorrar) {
     if (i >= lista.length) i = lista.length - 1;
     pintar();
   };
-  el.addEventListener("click", (e) => { if (e.target === el || e.target === cont) el.remove(); });
-  let x0 = null;
-  el.addEventListener("pointerdown", (e) => { x0 = e.clientX; });
-  el.addEventListener("pointerup", (e) => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 60) mover(dx < 0 ? 1 : -1); });
+  el.addEventListener("click", (e) => {
+    if (zoom?.huboGesto()) return;
+    // tocar sobre la foto no cierra (con el zoom, el toque puede llegar a la zona de alrededor)
+    const im = cont.querySelector(".v-marco img");
+    if (im) { const r = im.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return; }
+    if (e.target === el || e.target === cont || e.target.classList.contains("v-zona")) el.remove();
+  });
+  let x0 = null, multi = false;
+  el.addEventListener("pointerdown", (e) => { if (!e.isPrimary) { multi = true; return; } multi = false; x0 = e.clientX; });
+  el.addEventListener("pointerup", (e) => { if (x0 === null || !e.isPrimary) return; const dx = e.clientX - x0; x0 = null; if (multi || zoom?.huboGesto()) return; if (Math.abs(dx) > 60) mover(dx < 0 ? 1 : -1); });
   document.body.append(el);
   pintar();
 }
