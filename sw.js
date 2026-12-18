@@ -1,4 +1,4 @@
-const VERSION = "np-v21";
+const VERSION = "np-v22";
 const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "logros.js", "efectos.js", "editor.js", "giphy.js", "juegos.js", "musica.js", "gadgets.js", "movimiento.js", "cielo.js", "zoom.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png", "sprites/planeta.webp", "sprites/rosa-0.webp", "sprites/rosa-1.webp", "sprites/rosa-2.webp", "sprites/panda.webp"];
 
 self.addEventListener("install", (e) => {

@@ -1212,7 +1212,7 @@ function pantallaManual() {
     <p>La tira de arriba junta el planeta, la cuenta regresiva, la pregunta del día y la fecha especial: se desliza de costado. Las hojas de abajo se cierran tocando afuera o <b>arrastrándolas hacia abajo</b>. Si una cápsula del tiempo ya se abrió, tocá <b>Abrir la carta</b> y se abre como un sobre de verdad.</p>
     <p><b>Menú ⋮ → Animaciones y efectos</b>: animaciones normales o reducidas (sin partículas ni movimientos), si el zumbido hace temblar la pantalla, y cada cuánto aparece la rosa al entrar.</p>
     <h4>🔍 Zoom en las fotos</h4>
-    <p>Tocá una foto para verla grande. Pellizcá con dos dedos para acercar (hasta 10 veces), arrastrá con un dedo para moverte y tocá dos veces seguidas para acercar o volver. Mientras hacés zoom la foto se ve un poquito borrosa y, al soltar, se vuelve a dibujar nítida. Las fotos nuevas se guardan también en alta calidad, así que se pueden acercar mucho más sin que se pixelen.</p>
+    <p>Tocá una foto para verla grande. Pellizcá con dos dedos para acercar (hasta 10 veces), arrastrá con un dedo para moverte y tocá dos veces seguidas para acercar o volver. La foto se dibuja con la placa gráfica del celu, así que se ve nítida incluso mientras movés los dedos, y si soltás rápido sigue deslizándose un poquito. Las fotos nuevas se guardan también en alta calidad y esa versión se carga sola apenas empezás a acercar.</p>
     <h4>📊 Encuestas</h4>
     <p><b>➕ → Encuesta de a dos</b>: escribís la pregunta y hasta 6 opciones. Cada uno toca la suya (se ve con 🌙 y 🌹). Si coinciden, ¡festejo!; si no, a definir con los dados. Tocando de nuevo tu opción, sacás el voto.</p>
     <h4>🖍️ Dibujitos</h4>
