@@ -5,7 +5,8 @@ import { signoDe, horoscopoHoy } from "./horoscopo.js";
 import { calcular, nuevos } from "./logros.js";
 import { abrirEditor } from "./editor.js";
 import { panelGiphy } from "./giphy.js";
-import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe } from "./efectos.js";
+import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe, efectoZumbido } from "./efectos.js";
+import { JUEGOS, crearPartida, abrirJuego, tarjetaHTML, nombreJuego } from "./juegos.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
 const app = document.getElementById("app");
@@ -300,7 +301,7 @@ const soloEmoji = (t) => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{
 function resumen(m) {
   if (!m) return "Mensaje";
   if (m.borrado) return "Mensaje eliminado";
-  return { foto: "📷 Foto", audio: "🎤 Audio", video: "🎬 Video", sticker: m.texto || "✨ Sticker" }[m.tipo] || m.texto || "";
+  return { foto: "📷 Foto", audio: "🎤 Audio", video: "🎬 Video", sticker: m.texto || "✨ Sticker", juego: m.texto || "🎮 Juego" }[m.tipo] || m.texto || "";
 }
 function nombreDe(id) { const p = perfiles.find((x) => x.id === id); return p ? NOMBRE[p.usuario] : ""; }
 
@@ -318,6 +319,11 @@ function nodoMensaje(m) {
     if (m.tipo === "texto") {
       if (soloEmoji(m.texto) && !m.responde_a) clases += " solo-emoji";
       cont += `<span class="txt">${esc(m.texto)}</span>`;
+    } else if (m.tipo === "juego") {
+      clases += " es-juego";
+      const pj = partidas.get(m.meta?.partida);
+      cont += `<div class="jg-slot" data-partida="${esc(m.meta?.partida || "")}">${pj ? tarjetaHTML(pj, ctxJuegos()) : `<div class="jg-tarjeta"><b>🎮 ${esc(nombreJuego(m.meta?.juego))}</b><div class="jg-est">Cargando…</div></div>`}</div>`;
+      if (!pj && m.meta?.partida) cargarPartida(m.meta.partida);
     } else if (m.tipo === "foto") {
       const capas = m.meta?.capas || [];
       cont += capas.length
@@ -358,6 +364,7 @@ function nodoMensaje(m) {
   const cita = b.querySelector(".cita");
   if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
   if (m.tipo === "audio" && !m.borrado) activarAudio(b, m);
+  if (m.tipo === "juego" && !m.borrado) b.addEventListener("click", (ev) => { if (ev.target.closest(".jg-abrir")) { const pj = partidas.get(m.meta?.partida); if (pj) abrirPartida(pj); } });
   if (!m.borrado) gestos(b, m);
   return fila;
 }
@@ -499,7 +506,7 @@ function armarCompositor() {
       <button class="icono" id="b-beso" aria-label="Mandar dos besos">💋</button>
       <textarea id="txt" rows="1" placeholder="Escribí algo lindo…"></textarea>
       <button class="icono" id="b-adj" aria-label="Adjuntar">📎</button>
-      <button class="icono" id="b-dados" aria-label="Tirar los dados">🎲</button>
+      <button class="icono" id="b-mas" aria-label="Juegos y más">➕</button>
     </div>
     <button class="enviar" id="b-env" aria-label="Grabar audio">🎤</button>
     <input type="file" id="f-gal" accept="image/*,video/*" multiple hidden>
@@ -528,7 +535,7 @@ function armarCompositor() {
     el.querySelector('[data-a="gal"]').onclick = () => { el.remove(); $("#f-gal").click(); };
     el.querySelector('[data-a="cam"]').onclick = () => { el.remove(); $("#f-cam").click(); };
   };
-  $("#b-dados").onclick = hojaDados;
+  $("#b-mas").onclick = hojaMas;
   $("#b-st").onclick = hojaStickers;
   const beso = $("#b-beso");
   let tBeso = null, fueLatido = false;
@@ -748,6 +755,8 @@ function conectarTiempoReal() {
       otroOnline = Object.keys(st).some((k) => k !== yo.usuario);
       actualizarEstado();
     })
+    .on("postgres_changes", { event: "*", schema: "public", table: "partidas" }, ({ new: n }) => { if (n?.id) alActualizarPartida(n); })
+    .on("broadcast", { event: "zumbido" }, ({ payload }) => efectoZumbido(payload?.tipo, `${otro ? NOMBRE[otro.usuario] : ""} te mandó un ${payload?.tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`))
     .on("broadcast", { event: "latido" }, () => latidoGrande(`${otro ? NOMBRE[otro.usuario] : ""} está pensando en vos`))
     .on("broadcast", { event: "escribiendo" }, () => {
       otroEscribiendo = Date.now(); actualizarEstado();
@@ -864,6 +873,70 @@ function hojaDados() {
   $("#d-para", el).addEventListener("keydown", (e) => { if (e.key === "Enter") tirar(); });
 }
 
+// ================= Juegos =================
+const partidas = new Map();
+let juegoAbierto = null;
+function ctxJuegos() {
+  return {
+    yo, otro, sb, h, esc, toast, vibrar,
+    nombre: (id) => (id === yo.id ? NOMBRE[yo.usuario] : nombreDe(id) || (otro ? NOMBRE[otro.usuario] : "")),
+    ficha: (id) => AVATAR[perfiles.find((p) => p.id === id)?.usuario] || "⭐",
+    enviar, alActualizar: alActualizarPartida, alCerrar: () => { juegoAbierto = null; },
+    avisar: (texto, fuerte) => { if (texto && !otroOnline) sb.functions.invoke("notificar", { body: { aviso: texto, fuerte } }).catch(() => {}); },
+    todosLosStickers: async () => {
+      const packs = await listaPaquetes(); const todos = [];
+      for (const pk of packs) (await paquete(pk.id)).forEach((st) => todos.push(`stickers/${pk.id}/${st.id}.webp`));
+      return todos;
+    },
+  };
+}
+function alActualizarPartida(n) {
+  partidas.set(n.id, n);
+  document.querySelectorAll(`.jg-slot[data-partida="${n.id}"]`).forEach((s) => (s.innerHTML = tarjetaHTML(n, ctxJuegos())));
+  juegoAbierto?.refrescar(n);
+}
+const pidiendoPartidas = new Set();
+async function cargarPartida(id) {
+  if (pidiendoPartidas.has(id)) return;
+  pidiendoPartidas.add(id);
+  const { data } = await sb.from("partidas").select("*").eq("id", id).maybeSingle();
+  pidiendoPartidas.delete(id);
+  if (data) alActualizarPartida(data);
+}
+function abrirPartida(pj) { juegoAbierto = abrirJuego(pj, ctxJuegos()); }
+function hojaJuegos() {
+  const el = hoja(`<h3>🎮 ¿A qué jugamos?</h3><div class="jg-lista">${JUEGOS.map((j) => `<button data-j="${j.id}"><span>${j.e}</span><div><b>${j.n}</b><small>${esc(j.d)}</small></div></button>`).join("")}</div>`);
+  el.querySelectorAll("[data-j]").forEach((b) => b.onclick = async () => {
+    el.remove();
+    const pj = await crearPartida(ctxJuegos(), b.dataset.j);
+    if (pj) abrirPartida(pj);
+  });
+}
+function hojaMas() {
+  const esNico = yo.usuario === "nico";
+  const el = hoja(`<h3>➕ Más</h3><div class="opciones">
+    <button data-a="juegos">🎮 Jugar a algo</button>
+    <button data-a="dados">🎲 Dados para decidir</button>
+    <button data-a="zumbido">${esNico ? "🐼 Mandar un pisotón de panda" : "🌹 Mandar un sacudón de rosa"}</button>
+    <button data-a="musica">🎵 Música juntos <small style="opacity:.6">(muy pronto)</small></button></div>`);
+  el.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
+    el.remove();
+    if (b.dataset.a === "juegos") hojaJuegos();
+    if (b.dataset.a === "dados") hojaDados();
+    if (b.dataset.a === "zumbido") mandarZumbido();
+    if (b.dataset.a === "musica") toast("La música la estamos armando 🎵");
+  });
+}
+let ultimoZumbido = 0;
+function mandarZumbido() {
+  if (Date.now() - ultimoZumbido < 8000) return toast("Esperá un poquito para mandar otro 😄");
+  ultimoZumbido = Date.now();
+  const tipo = yo.usuario === "nico" ? "panda" : "rosa";
+  efectoZumbido(tipo, tipo === "panda" ? "¡Pisotón enviado!" : "¡Sacudón enviado!");
+  canal?.send({ type: "broadcast", event: "zumbido", payload: { tipo } });
+  if (!otroOnline) sb.functions.invoke("notificar", { body: { aviso: `te mandó un ${tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`, fuerte: true } }).catch(() => {});
+}
+
 // ================= Latido =================
 let ultimoLatido = 0;
 function mandarLatido() {
@@ -954,8 +1027,12 @@ function pantallaManual() {
     <p>En 😊 está la pestaña <b>GIFs</b>: stickers animados (como los de TikTok) y GIFs, con buscador.</p>
     <h4>🖼️ Galería</h4>
     <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
+    <h4>🎮 Juegos</h4>
+    <p>Tocá <b>➕</b> → <b>Jugar a algo</b>: <b>Ta-te-ti</b>, <b>4 en línea</b>, <b>Ahorcado</b> (si se equivoca, la rosa pierde pétalos), <b>Memotest</b> con stickers de Panda y Rosa, <b>Tutti frutti</b> (el primero que termina dice ¡Basta! y el otro tiene 60 segundos) y <b>Preguntas</b> para conocerse, que se revelan cuando responden los dos. Cada partida queda como tarjeta en el chat; se puede jugar aunque el otro conteste horas después. Al terminar aparece <b>Revancha</b>.</p>
+    <h4>📳 Zumbido</h4>
+    <p><b>➕</b> → Nico manda un <b>pisotón de panda</b> (la panda salta a la pantalla y pega dos pisotones) y Gianna un <b>sacudón de rosa</b> (dos sacudones y lluvia de pétalos). Si el otro no tiene la app abierta, le llega un aviso.</p>
     <h4>🎲 Dados para decidir</h4>
-    <p><b>Tocar 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
+    <p><b>➕ → 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
     <p><b>📎</b> ahora abre un menú con galería y cámara.</p>
     <h4>💋 Besos y latidos</h4>
     <p><b>Tocar 💋</b>: manda dos besos.</p>

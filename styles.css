@@ -420,3 +420,84 @@ img.sticker[style*="aspect-ratio"]{width:150px;height:auto;max-height:200px;obje
 .pack-chips{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .pack-chips button{flex:none;aspect-ratio:auto!important;padding:5px 12px;border-radius:999px;border:2px solid var(--tinta);background:var(--panel);font-weight:800;font-size:.85rem;color:var(--texto)}
 .pack-chips button.activo{background:var(--resalta);color:#141414}
+/* ===== Zumbido ===== */
+#app.temblor{animation:temblor .42s cubic-bezier(.36,.07,.19,.97)}
+@keyframes temblor{10%,90%{transform:translate3d(-3px,0,0)}20%,80%{transform:translate3d(6px,2px,0)}30%,50%,70%{transform:translate3d(-10px,-2px,0)}40%,60%{transform:translate3d(10px,2px,0)}}
+.panda-pisoton{position:fixed;left:50%;bottom:-10px;z-index:80;transform:translateX(-50%);pointer-events:none;animation:pisoton 1.6s ease-in-out forwards}
+@keyframes pisoton{0%{transform:translate(-50%,110%)}22%{transform:translate(-50%,-30%)}30%{transform:translate(-50%,0)}45%{transform:translate(-50%,-22%)}56%{transform:translate(-50%,0)}80%{transform:translate(-50%,0)}100%{transform:translate(-50%,120%)}}
+.zumbido-cartel{position:fixed;top:calc(80px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) rotate(-2deg);z-index:81;background:var(--resalta);color:#141414;border:2.5px solid #141414;border-radius:12px;padding:4px 16px;font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.5rem;font-weight:700;pointer-events:none;animation:aparecer .3s}
+/* ===== Juegos ===== */
+.burbuja.es-juego{padding:8px 10px}
+.jg-tarjeta{display:flex;flex-direction:column;gap:6px;min-width:190px}
+.jg-cab{display:flex;align-items:center;gap:8px}
+.jg-cab b{font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.4rem;line-height:1}
+.jg-e{font-size:1.4rem}
+.jg-est{font-weight:800;font-size:.9rem;opacity:.9}
+.jg-est.tuyo{background:var(--resalta);color:#141414;border-radius:8px;padding:1px 8px;align-self:flex-start}
+.jg-abrir{align-self:flex-start;padding:6px 16px;border-radius:999px;border:2px solid currentColor;font-weight:800;background:rgba(255,255,255,.18)}
+.jg-mini.tateti{display:grid;grid-template-columns:repeat(3,26px);gap:3px}
+.jg-mini.tateti i{width:26px;height:26px;border:2px solid currentColor;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:.9rem;opacity:.95}
+.jg-preg{font-weight:700;font-size:.92rem;max-width:230px}
+.jg-letra{font-family:"Gaegu","Comic Sans MS",cursive;font-size:2.4rem;font-weight:700;line-height:1}
+.jg-letra.grande{font-size:5rem;text-align:center;color:var(--acento-2)}
+.pantalla.juego{z-index:25}
+.jg-estado{margin:10px 12px 0;padding:6px 14px;border-radius:12px;border:2.5px solid var(--tinta);background:var(--panel);font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.45rem;font-weight:700;text-align:center}
+.jg-estado.tuyo{background:var(--resalta);color:#141414}
+.jg-cuerpo{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.jg-pie{padding:10px 14px calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px}
+.jg-ayuda{margin:0;color:var(--suave);font-weight:700;font-size:.9rem;text-align:center}
+.jg-tablero{display:grid;gap:6px;width:min(92vw,420px)}
+.jg-celda{aspect-ratio:1/1;border:2.5px solid var(--tinta);border-radius:12px;background:var(--panel);display:grid;place-items:center;padding:0}
+.jg-tablero.tateti .jg-celda{font-size:3rem}
+.jg-tablero.cuatro{gap:4px;padding:8px;border:3px solid var(--tinta);border-radius:16px;background:#4F7CFF}
+.jg-tablero.cuatro .jg-celda{border-radius:50%;font-size:1.4rem;border-width:2px}
+.jg-celda.gana{background:var(--resalta)}
+.ficha{animation:caerficha .3s cubic-bezier(.2,1.4,.4,1)}
+@keyframes caerficha{from{transform:translateY(-30px) scale(.6);opacity:0}}
+.jg-rosa{width:160px;height:auto}
+.jg-rosa ellipse.caido{opacity:.12}
+.jg-palabra{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:92vw}
+.jg-l{width:30px;height:40px;border-bottom:3px solid var(--tinta);display:grid;place-items:end center;font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.8rem;font-weight:700}
+.jg-l.falta{color:var(--acento-2)}
+.jg-esp{width:14px}
+.jg-teclado{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;width:min(96vw,460px)}
+.jg-teclado button{aspect-ratio:1/1.1;border:2px solid var(--tinta);border-radius:8px;background:var(--panel);font-weight:800;font-size:1rem;padding:0}
+.jg-teclado button.bien{background:#3FB34F;color:#fff}
+.jg-teclado button.mal{background:var(--velo);opacity:.45}
+.jg-arriesgar{font-size:.95rem}
+.jg-memo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(92vw,420px)}
+.jg-carta{aspect-ratio:3/4;border:2.5px solid var(--tinta);border-radius:12px;background:var(--acento);padding:4px;display:grid;place-items:center;transition:transform .25s}
+.jg-carta span{font-family:"Gaegu","Comic Sans MS",cursive;font-size:2rem;font-weight:700;color:#fff}
+.jg-carta.vista{background:var(--panel);transform:rotateY(0)}
+.jg-carta img{width:100%;height:100%;object-fit:contain}
+.jg-carta.mia{outline:3px solid #3FB34F;outline-offset:-3px}
+.jg-carta.suya{outline:3px solid #4F7CFF;outline-offset:-3px}
+.jg-tutti{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(94vw,480px)}
+.jg-tutti label,.jg-label{display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:.85rem}
+.jg-tutti .campo,.jg-label .campo{max-width:none;font-size:1rem;padding:10px 12px}
+.jg-label{margin-bottom:10px}
+.jg-reloj{margin:0;background:#D11F45;color:#fff;border-radius:10px;padding:4px 12px;font-weight:800}
+.jg-tutti-res{width:min(94vw,480px);display:flex;flex-direction:column;gap:6px}
+.jg-tutti-res .tf-fila{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:6px;align-items:center}
+.jg-tutti-res .cat{font-weight:800;font-size:.8rem}
+.jg-tutti-res .r{background:var(--panel);border:2px solid var(--tinta);border-radius:10px;padding:6px 8px;font-size:.88rem;display:flex;justify-content:space-between;gap:4px;text-align:left;font-weight:700}
+.jg-tutti-res .r small{font-weight:900;color:var(--acento-2)}
+.jg-tutti-res .r.anulada{text-decoration:line-through;opacity:.5}
+.jg-tutti-res .total b{font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.6rem;text-align:center}
+.jg-pregunta{font-family:"Gaegu","Comic Sans MS",cursive;font-size:2rem;font-weight:700;text-align:center;line-height:1.1;max-width:420px;background:var(--panel);border:2.5px solid var(--tinta);border-radius:20px 20px 20px 6px;padding:16px 18px;transform:rotate(-1deg)}
+.jg-opciones{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.jg-txt{width:min(92vw,420px);max-width:none;resize:vertical}
+.jg-revela{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(94vw,460px)}
+.jg-revela .r{border:2.5px solid var(--tinta);border-radius:16px;padding:10px 12px;background:var(--panel)}
+.jg-revela .r.yo{background:var(--el);color:var(--el-texto)}
+.jg-revela .r.otro{background:var(--ella);color:#fff}
+.jg-revela small{font-weight:800;opacity:.8}
+.jg-revela p{margin:4px 0 0;font-weight:700;white-space:pre-wrap}
+.jg-coinciden{margin:0;font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.8rem;font-weight:700;color:var(--acento-2)}
+.jg-lista{display:flex;flex-direction:column;gap:8px}
+.jg-lista button{display:flex;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--tinta);border-radius:16px;background:var(--panel);text-align:left}
+.jg-lista span{font-size:1.8rem}
+.jg-lista b{display:block;font-family:"Gaegu","Comic Sans MS",cursive;font-size:1.35rem;line-height:1}
+.jg-lista small{color:var(--suave);font-weight:700}
+.jg-error{color:#D11F45;font-weight:800;margin:0 0 6px}
+.zumbido-cartel{white-space:nowrap}

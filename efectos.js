@@ -94,3 +94,38 @@ export function planetaSVG(r, grande = false) {
   }
   return s + "</svg>";
 }
+
+// ---------- Zumbido: pisotón de panda (Nico) y sacudón de rosa (Gianna) ----------
+let actxZ = null;
+function golpe(frec, dur, vol, cuando = 0) {
+  try {
+    actxZ = actxZ || new AudioContext();
+    const t = actxZ.currentTime + cuando, o = actxZ.createOscillator(), g = actxZ.createGain();
+    o.type = frec < 200 ? "sine" : "triangle";
+    o.frequency.setValueAtTime(frec, t); if (frec < 200) o.frequency.exponentialRampToValueAtTime(40, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(actxZ.destination); o.start(t); o.stop(t + dur + 0.05);
+  } catch (_) {}
+}
+function temblar() {
+  const app = document.getElementById("app");
+  app.classList.remove("temblor"); void app.offsetWidth; app.classList.add("temblor");
+  setTimeout(() => app.classList.remove("temblor"), 450);
+}
+export function efectoZumbido(tipo, texto) {
+  const vib = (p) => { try { navigator.vibrate?.(p); } catch (_) {} };
+  const cartel = document.createElement("div");
+  cartel.className = "zumbido-cartel"; cartel.textContent = texto || "";
+  if (texto) { document.body.append(cartel); setTimeout(() => cartel.remove(), 2200); }
+  if (tipo === "panda") {
+    const el = document.createElement("div");
+    el.className = "panda-pisoton";
+    el.innerHTML = `<svg viewBox="-60 -70 120 140" width="220" aria-hidden="true"><g stroke="#141414" stroke-width="4"><ellipse cx="0" cy="34" rx="34" ry="30" fill="#fff"/><ellipse cx="-22" cy="58" rx="13" ry="9" fill="#141414"/><ellipse cx="22" cy="58" rx="13" ry="9" fill="#141414"/><circle cx="-30" cy="-36" r="14" fill="#141414"/><circle cx="30" cy="-36" r="14" fill="#141414"/><ellipse cx="0" cy="-6" rx="42" ry="38" fill="#fff"/></g><ellipse cx="-15" cy="-8" rx="10" ry="13" transform="rotate(25 -15 -8)" fill="#141414"/><ellipse cx="15" cy="-8" rx="10" ry="13" transform="rotate(-25 15 -8)" fill="#141414"/><path d="M-20 -14 l10 4 M20 -14 l-10 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/><ellipse cx="0" cy="8" rx="6" ry="4" fill="#141414"/><path d="M-7 16 q7 6 14 0" stroke="#141414" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+    document.body.append(el);
+    [480, 900].forEach((ms) => setTimeout(() => { temblar(); vib([90]); golpe(110, 0.35, 0.5); }, ms));
+    setTimeout(() => el.remove(), 1700);
+  } else {
+    [0, 380].forEach((ms) => setTimeout(() => { temblar(); vib([60]); golpe(1320, 0.25, 0.18); golpe(1760, 0.3, 0.14, 0.09); }, ms));
+    lluvia(["🌸", "🌹"], 26);
+  }
+}
