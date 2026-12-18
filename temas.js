@@ -44,7 +44,7 @@ export function bannerDeHoy(tema, cumpleGianna) {
 
 // ---------- Partículas ----------
 let ctx, cv, items = [], tipo = "estrellas", raf = null, W = 0, H = 0;
-const reducir = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reducirAhora = () => { try { return localStorage.getItem("np-mov") === "reducido" || matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; } };
 const COLORES = {
   confeti: ["#ff5c8a", "#ffd166", "#06d6a0", "#4cc9f0", "#c77dff"],
   fuegos: ["#ffd166", "#ff8fab", "#a0e7ff", "#fff3b0"],
@@ -117,7 +117,7 @@ export function aplicarTema(tema) {
   if (!medir._ok) { addEventListener("resize", medir); medir._ok = true; }
   medir();
   tipo = t.particulas;
-  const cant = reducir ? 0 : ({ estrellas: 36, estrellas_doradas: 34, nieve: 50, fuegos: 4, confeti: 45, corazones: 18, petalos: 18 })[tipo] || 40;
+  const cant = reducirAhora() ? 0 : ({ estrellas: 36, estrellas_doradas: 34, nieve: 50, fuegos: 4, confeti: 45, corazones: 18, petalos: 18 })[tipo] || 40;
   items = Array.from({ length: cant }, () => nuevo(true));
   if (raf) cancelAnimationFrame(raf);
   if (cant) dibujar(); else ctx.clearRect(0, 0, W, H);

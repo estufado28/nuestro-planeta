@@ -1,3 +1,4 @@
+import { abrirSobre } from "./movimiento.js";
 // Gadgets: encuestas, cápsulas del tiempo, cuentas regresivas, listas compartidas, dibujitos y destacados
 const TZ = "America/Argentina/Buenos_Aires";
 const AVATAR = { nico: "🌙", gianna: "🌹" };
@@ -99,8 +100,20 @@ export function tarjetaCapsulaHTML(m, ctx) {
       <small>Se abre el ${ctx.esc(fechaLinda(abre))}<br>Faltan ${ctx.esc(faltan(abre))}</small>
       ${mia && cap ? `<details class="cap-mia"><summary>Ver lo que escribiste</summary><p>${ctx.esc(cap.texto || "")}</p>${cap.foto ? `<img class="cap-foto" data-path="${ctx.esc(cap.foto)}" alt="">` : ""}</details>` : mia ? "" : `<small class="cap-nota">${ctx.esc(ctx.nombreDe(m.autor))} la cerró hasta ese día 🔒</small>`}</div>`;
   }
+  if (cap && !leidas().has(m.id)) return `<div class="cap-tarjeta abierta nueva-cap"><div class="cap-sobre">💌✨</div><b>¡Se abrió la cápsula!</b><small>Escrita el ${ctx.esc(fechaLinda(m.creado, false))}</small><button class="cap-abrir" data-abrir>Abrir la carta</button></div>`;
   return `<div class="cap-tarjeta abierta"><div class="cap-sobre">💌✨</div><b>Cápsula del tiempo</b><small>Escrita el ${ctx.esc(fechaLinda(m.creado, false))}</small>
-    ${cap ? `${cap.texto ? `<p class="cap-texto">${ctx.esc(cap.texto)}</p>` : ""}${cap.foto ? `<img class="cap-foto" data-path="${ctx.esc(cap.foto)}" alt="">` : ""}` : `<small>Abriendo…</small>`}</div>`;
+    ${cap ? `<button class="g-link cap-otra" data-abrir>💌 Abrirla de nuevo</button>${cap.texto ? `<p class="cap-texto">${ctx.esc(cap.texto)}</p>` : ""}${cap.foto ? `<img class="cap-foto" data-path="${ctx.esc(cap.foto)}" alt="">` : ""}` : `<small>Abriendo…</small>`}</div>`;
+}
+const leidas = () => { try { return new Set(JSON.parse(localStorage.getItem("np-cap-leidas") || "[]")); } catch (_) { return new Set(); } };
+export function activarCapsula(b, m, ctx) {
+  b.querySelectorAll("[data-abrir]").forEach((bt) => bt.onclick = async (e) => {
+    e.stopPropagation();
+    const cap = capsulas.get(m.meta?.capsula); if (!cap) return;
+    const foto = cap.foto ? await ctx.urlFirmada(cap.foto) : null;
+    abrirSobre({ texto: cap.texto, foto, de: ctx.nombreDe(m.autor), fecha: fechaLinda(m.creado, false), esc: ctx.esc });
+    const l = leidas(); l.add(m.id); localStorage.setItem("np-cap-leidas", JSON.stringify([...l]));
+    setTimeout(() => ctx.refrescar(m.id), 400);
+  });
 }
 export function hojaCapsula(ctx) {
   const en = (dias) => { const d = new Date(Date.now() + dias * 864e5); return aLocal(d).slice(0, 10) + "T00:00"; };

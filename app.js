@@ -8,6 +8,8 @@ import { panelGiphy } from "./giphy.js";
 import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe, efectoZumbido, HABITANTES } from "./efectos.js";
 import { JUEGOS, crearPartida, abrirJuego, tarjetaHTML, nombreJuego } from "./juegos.js";
 import * as G from "./gadgets.js";
+import * as MV from "./movimiento.js";
+import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
@@ -41,7 +43,8 @@ function vibrar(p = 12) { try { navigator.vibrate?.(p); } catch (_) {} }
 
 // ================= Arranque =================
 async function iniciar() {
-  splash();
+  MV.aplicarPreferencias(); MV.instalarSalidas(); MV.instalarMicro();
+  if (MV.introDeseada()) splash();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   aplicarTema(localStorage.getItem("np-tema") || temaDeHoy(null));
   const { data: { session } } = await sb.auth.getSession();
@@ -199,8 +202,7 @@ async function pantallaChat() {
       <button class="icono" id="b-hor" aria-label="Horóscopo">✨</button>
       <button class="icono" id="b-menu" aria-label="Menú">⋮</button>
     </header>
-    <div class="contador"><button id="contador">💞</button><button id="cuenta" class="cuenta" hidden></button></div>
-    ${banner ? `<div class="banner">${esc(banner)}</div>` : ""}
+    <div class="tira" id="tira"><button id="contador">💞</button><button id="cuenta" class="chip cuenta" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner ? `<div class="chip banner">${esc(banner)}</div>` : ""}</div>
     <div id="aviso"></div>
     <main class="mensajes" id="lista"><button class="cargar-mas oculto" id="mas">Cargar mensajes anteriores</button></main>
     <div id="resp"></div>
@@ -212,6 +214,10 @@ async function pantallaChat() {
   $("#b-menu").onclick = hojaMenu;
   $("#contador").onclick = pantallaLogros;
   $("#cuenta").onclick = () => G.hojaCuentas(ctxG(), pintarCuenta);
+  $("#pregunta").onclick = abrirPregunta;
+  MV.observarReacciones($("#lista"));
+  pintarPregunta();
+  if (/^cumple/.test(tema) && !sessionStorage.getItem("np-petalos")) { sessionStorage.setItem("np-petalos", "1"); setTimeout(() => MV.chispas(innerWidth / 2, innerHeight / 3, "petalos"), 2300); }
   $("#av").onclick = () => verFotoPerfil(otro);
   pintarAvatar();
   armarCompositor();
@@ -288,7 +294,12 @@ function agregarAlFinal(m) {
   if (orden.length === 1) return renderTodo(), abajo(true);
   if (orden[orden.length - 1] !== m) return renderTodo();
   if (!previo || diaClave(previo.creado) !== diaClave(m.creado)) lista.append(h(`<div class="dia">${etiquetaDia(diaClave(m.creado))}</div>`));
-  const n = nodoMensaje(m); n.classList.add("nueva"); lista.append(n);
+  const n = nodoMensaje(m); n.classList.add("nueva");
+  const ahora = performance.now();
+  agregarAlFinal._tanda = ahora - (agregarAlFinal._t || 0) < 400 ? (agregarAlFinal._tanda || 0) + 1 : 0;
+  agregarAlFinal._t = ahora;
+  if (agregarAlFinal._tanda) n.style.animationDelay = `${Math.min(agregarAlFinal._tanda, 6) * 45}ms`;
+  lista.append(n);
   if (fondo) abajo(true);
 }
 function refrescarNodo(id) {
@@ -363,6 +374,7 @@ function nodoMensaje(m) {
   if (!/solo-emoji|es-sticker/.test(clases)) clases += ` de-${quien}`;
   const tilde = mia && !m.borrado ? `<span class="tilde ${m.leido ? "leido" : ""}" aria-label="${m.leido ? "visto" : "enviado"}">${m.leido ? ROSITA + ROSITA : "✓"}</span>` : "";
   const b = h(`<div class="${clases}">${cont}<div class="pie">${m.destacado && !m.borrado ? '<span class="estrella">⭐</span>' : ""}${m.editado && !m.borrado ? '<span class="editado">editado</span>' : ""}${horaDe(m.creado)}${tilde}</div></div>`);
+  if (b.classList.contains("es-sticker") || b.classList.contains("solo-emoji")) { let x = 0; for (const c of m.id) x = (x * 31 + c.charCodeAt(0)) % 997; b.style.setProperty("--rot", `${(x % 7) - 3}deg`); }
   fila.append(b);
   const rs = reacs.get(m.id);
   if (rs && rs.size) fila.append(h(`<div class="reacciones">${[...rs.values()].join("")}</div>`));
@@ -375,6 +387,7 @@ function nodoMensaje(m) {
   });
   b.querySelectorAll("img.cap-foto").forEach((img) => img.onclick = (e) => { e.stopPropagation(); verMedia(img.src, "foto"); });
   if (m.tipo === "encuesta" && !m.borrado) G.activarEncuesta(b, m, ctxG());
+  if (m.tipo === "capsula" && !m.borrado) G.activarCapsula(b, m, ctxG());
   b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas));
   const cita = b.querySelector(".cita");
   if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
@@ -433,6 +446,7 @@ function hoja(contenido) {
   typeof contenido === "string" ? (c.innerHTML = contenido) : c.append(contenido);
   el.addEventListener("click", (e) => { if (e.target === el) el.remove(); });
   document.body.append(el);
+  MV.arrastrable(el);
   return el;
 }
 
@@ -783,6 +797,7 @@ function conectarTiempoReal() {
       otroOnline = Object.keys(st).some((k) => k !== yo.usuario);
       actualizarEstado();
     })
+    .on("broadcast", { event: "pregunta" }, () => { pintarPregunta(); hojaPreguntaAbierta?._pintar?.(); if (hojaPreguntaAbierta?.isConnected) return; toast(`💭 ${otro ? NOMBRE[otro.usuario] : ""} respondió la pregunta del día`, 3000); })
     .on("postgres_changes", { event: "*", schema: "public", table: "votos" }, ({ eventType, new: n, old: o }) => { const id = G.alCambiarVoto(eventType, n, o); if (id && msgs.has(id)) refrescarNodo(id); })
     .on("postgres_changes", { event: "*", schema: "public", table: "cuentas" }, ({ eventType, new: n, old: o }) => { G.alCambiarCuenta(eventType, n, o); pintarCuenta(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "items" }, () => G.refrescarListas(ctxG()))
@@ -845,6 +860,9 @@ async function actualizarContador() {
   const r = calcular(est);
   if (!r.total) { el.innerHTML = `${planetaSVG(r)}<span>Nuestro planeta está por nacer</span>`; return; }
   const dias = r.desde;
+  const rachaAntes = Number(localStorage.getItem("np-racha-vista") || 0);
+  localStorage.setItem("np-racha-vista", String(r.racha));
+  if (r.racha > rachaAntes && rachaAntes > 0) setTimeout(() => { el.classList.add("crece"); MV.chispasEn(el.querySelector("svg"), "polvo"); setTimeout(() => el.classList.remove("crece"), 900); }, 900);
   el.innerHTML = `${planetaSVG(r)}<span>${dias === 0 ? "Hoy empezó nuestro planeta" : `${dias} ${dias === 1 ? "día" : "días"} juntos acá`}${r.racha ? ` · 🔥 ${r.racha}` : ""}</span>`;
   nuevos(r, yo.usuario).forEach((l, i) => setTimeout(() => festejarLogro(l), 600 + i * 2600));
 }
@@ -852,6 +870,7 @@ function festejarLogro(l) {
   vibrar([30, 40, 30]);
   const el = h(`<div class="logro-pop"><span>${l.e}</span><div><small>¡Nuevo logro!</small><b>${esc(l.t)}</b></div></div>`);
   document.body.append(el);
+  setTimeout(() => MV.chispasEn(el, "tinta"), 250);
   setTimeout(() => el.classList.add("fuera"), 2300);
   setTimeout(() => el.remove(), 2800);
 }
@@ -873,10 +892,23 @@ async function pantallaLogros() {
       <div><b>${r.total.toLocaleString("es-AR")}</b><small>💬 mensajes</small></div>
     </div>
     <p class="sub" style="margin:4px 6px 14px;font-size:.85rem">La racha suma un día cada vez que los dos se escriben. Si un día no hablan, vuelve a cero.</p>
+    <button class="boton ci-boton" id="l-cielo">🌌 Ver nuestro cielo de momentos</button>
     <h4 class="hab-tit">🪐 Habitantes del planeta</h4>
     <p class="sub" style="margin:0 6px 10px;font-size:.85rem">Van llegando con los días en que hablan los dos (llevan ${r.diasHablados}). No se van nunca.</p>
-    <div class="habitantes">${HABITANTES.map((x) => { const ok = r.diasHablados >= x.dias; return `<div class="hab-item ${ok ? "ok" : ""}"><span>${ok ? x.e : "❔"}</span><b>${ok ? esc(x.n) : "¿Quién será?"}</b><small>${ok ? esc(x.d) : `Llega a los ${x.dias} días (faltan ${x.dias - r.diasHablados})`}</small></div>`; }).join("")}</div>
+    <div class="habitantes">${HABITANTES.map((x) => { const ok = r.diasHablados >= x.dias; return `<div class="hab-item ${ok ? "ok" : ""}" data-hab="${x.id}"><span>${ok ? x.e : "❔"}</span><b>${ok ? esc(x.n) : "¿Quién será?"}</b><small>${ok ? esc(x.d) : `Llega a los ${x.dias} días (faltan ${x.dias - r.diasHablados})`}</small></div>`; }).join("")}</div>
     ${r.logros.map((l) => `<div class="logro ${l.ok ? "ok" : ""}"><span class="e">${l.ok ? l.e : "🔒"}</span><div class="info"><b>${esc(l.t)}</b><small>${esc(l.d)}</small>${l.ok ? "" : `<div class="barra"><i style="width:${Math.round((l.valor / l.meta) * 100)}%"></i></div>`}</div>${l.ok ? '<span class="chk">✓</span>' : `<small class="prog">${l.valor}/${l.meta}</small>`}</div>`).join("")}`;
+  $("#l-cielo", el)?.addEventListener("click", () => CI.pantallaCielo(ctxCielo()));
+  {
+    const vistos = new Set(JSON.parse(localStorage.getItem("np-hab-vistos") || "[]"));
+    const ahora = HABITANTES.filter((x) => r.diasHablados >= x.dias).map((x) => x.id);
+    const nuevosH = ahora.filter((id) => !vistos.has(id));
+    localStorage.setItem("np-hab-vistos", JSON.stringify(ahora));
+    if (vistos.size || nuevosH.length < ahora.length || ahora.length <= 2) nuevosH.forEach((id, k) => setTimeout(() => {
+      el.querySelectorAll(`[data-h="${id}"], [data-hab="${id}"]`).forEach((n) => n.classList.add("recien"));
+      MV.chispasEn(el.querySelector(`.planeta-cont [data-h="${id}"]`), "polvo");
+      if (k === 0) toast(`¡Llegó un habitante nuevo al planeta: ${HABITANTES.find((x) => x.id === id).n}!`, 3200);
+    }, 500 + k * 700));
+  }
 }
 
 let actxDing = null;
@@ -983,6 +1015,50 @@ function mandarZumbido() {
   efectoZumbido(tipo, tipo === "panda" ? "¡Pisotón enviado!" : "¡Sacudón enviado!");
   canal?.send({ type: "broadcast", event: "zumbido", payload: { tipo } });
   if (!otroOnline) sb.functions.invoke("notificar", { body: { aviso: `te mandó un ${tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`, fuerte: true } }).catch(() => {});
+}
+
+// ================= Cielo, pregunta del día y animaciones =================
+let hojaPreguntaAbierta = null;
+function ctxCielo() {
+  return {
+    ...ctxG(),
+    hitos: async () => {
+      const { data: est } = await sb.rpc("estadisticas");
+      if (!est?.primero) return [];
+      const ini = new Date(est.primero), out = [];
+      for (const n of [7, 30, 50, 100, 150, 200, 300, 365, 500, 730, 1000]) {
+        const f = new Date(ini.getTime() + n * 864e5);
+        if (f <= new Date()) out.push({ tipo: "hito", titulo: n === 365 ? "¡Un año de nuestro planeta!" : n === 730 ? "¡Dos años de nuestro planeta!" : `Cumplimos ${n} días acá`, fecha: f.toISOString(), ref: `hito:${n}` });
+      }
+      return out;
+    },
+    avisarRespuesta: () => {
+      canal?.send({ type: "broadcast", event: "pregunta", payload: {} });
+      sb.functions.invoke("notificar", { body: { aviso: "respondió la pregunta del día" } }).catch(() => {});
+    },
+  };
+}
+async function pintarPregunta() {
+  const b = $("#pregunta"); if (!b) return;
+  await CI.estadoPregunta(ctxCielo());
+  b.hidden = false;
+  b.textContent = CI.textoChip(otro ? NOMBRE[otro.usuario] : yo.usuario === "nico" ? "Gianna" : "Nico");
+}
+async function abrirPregunta() { hojaPreguntaAbierta = await CI.hojaPregunta(ctxCielo(), pintarPregunta); }
+function hojaMovimiento() {
+  const v = (k, d) => localStorage.getItem(k) || d;
+  const op = (k, d, ops) => `<div class="mv-op" data-k="${k}">${ops.map(([val, txt]) => `<button data-v="${val}" class="${v(k, d) === val ? "sel" : ""}">${txt}</button>`).join("")}</div>`;
+  const el = hoja(`<h3>🎬 Animaciones y efectos</h3>
+    <label class="g-label">Animaciones</label>${op("np-mov", "normal", [["normal", "✨ Normales"], ["reducido", "🍃 Reducidas"]])}
+    <p class="sub g-sub">Reducidas: sin partículas ni movimientos grandes. Si el celu tiene activado “quitar animaciones”, se reducen solas.</p>
+    <label class="g-label">Temblor de pantalla con el zumbido</label>${op("np-temblor", "si", [["si", "📳 Sí"], ["no", "🚫 No"]])}
+    <label class="g-label">La rosa al entrar</label>${op("np-intro", "sesion", [["sesion", "Cada vez que abro"], ["dia", "Una vez por día"], ["nunca", "Nunca"]])}`);
+  el.querySelectorAll(".mv-op button").forEach((b) => b.onclick = () => {
+    const k = b.parentElement.dataset.k;
+    localStorage.setItem(k, b.dataset.v);
+    b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("sel", x === b));
+    MV.aplicarPreferencias(); aplicarTema(temaActual());
+  });
 }
 
 // ================= Gadgets =================
@@ -1120,6 +1196,13 @@ function pantallaManual() {
     <p>Tocá <b>➕</b> → <b>Jugar a algo</b>: <b>Ta-te-ti</b>, <b>4 en línea</b>, <b>Ahorcado</b> (si se equivoca, la rosa pierde pétalos), <b>Memotest</b> con stickers de Panda y Rosa, <b>Tutti frutti</b> (el primero que termina dice ¡Basta! y el otro tiene 60 segundos) y <b>Preguntas</b> para conocerse, que se revelan cuando responden los dos. Cada partida queda como tarjeta en el chat; se puede jugar aunque el otro conteste horas después. Al terminar aparece <b>Revancha</b>.</p>
     <h4>🎵 Música</h4>
     <p><b>➕ → Música</b> o escribí <b>/musica</b> y el nombre del tema (por ejemplo <b>/musica la bachata manuel turizo</b>) y se comparte directo. Cada canción llega como tarjeta: <b>▶ Escuchar</b> la reproduce ahí (completa si tenés la sesión de Spotify abierta en Chrome; si no, un pedacito), <b>🎧 Juntos</b> le propone al otro escucharla: si acepta, cuenta 3, 2, 1 y arranca en el Spotify de los dos a la vez, y <b>➕ Lista</b> la guarda en <b>Nuestra lista</b>.</p>
+    <h4>💭 Pregunta del día</h4>
+    <p>Arriba del chat, en la tira, aparece la <b>pregunta del día</b> (la misma para los dos). Cada uno responde cuando quiere, y la respuesta del otro se destapa recién cuando respondés vos. Cuando responden los dos, queda guardada como recuerdo y como estrella en el cielo. En la hoja de la pregunta está “Ver las de otros días”.</p>
+    <h4>🌌 Nuestro cielo</h4>
+    <p><b>Menú ⋮ → Nuestro cielo</b> (o desde Logros): una constelación donde cada estrella es un momento real: el primer mensaje, los días redondos juntos, las cápsulas abiertas, las encuestas en las que coincidieron, las canciones compartidas, las partidas terminadas, los mensajes destacados y las preguntas del día que respondieron los dos. Se unen en el orden en que pasaron; tocá una para ver qué fue.</p>
+    <h4>🎬 Animaciones</h4>
+    <p>La tira de arriba junta el planeta, la cuenta regresiva, la pregunta del día y la fecha especial: se desliza de costado. Las hojas de abajo se cierran tocando afuera o <b>arrastrándolas hacia abajo</b>. Si una cápsula del tiempo ya se abrió, tocá <b>Abrir la carta</b> y se abre como un sobre de verdad.</p>
+    <p><b>Menú ⋮ → Animaciones y efectos</b>: animaciones normales o reducidas (sin partículas ni movimientos), si el zumbido hace temblar la pantalla, y cada cuánto aparece la rosa al entrar.</p>
     <h4>📊 Encuestas</h4>
     <p><b>➕ → Encuesta de a dos</b>: escribís la pregunta y hasta 6 opciones. Cada uno toca la suya (se ve con 🌙 y 🌹). Si coinciden, ¡festejo!; si no, a definir con los dados. Tocando de nuevo tu opción, sacás el voto.</p>
     <h4>🖍️ Dibujitos</h4>
@@ -1372,9 +1455,12 @@ function hojaMenu() {
   const el = hoja(`<h3>Menú</h3><div class="opciones">
     <button data-a="foto">📷 Cambiar mi foto de perfil</button>
     <button data-a="logros">🏆 Logros y rachas</button>
+    <button data-a="cielo">🌌 Nuestro cielo</button>
+    <button data-a="pregunta">💭 Pregunta del día</button>
     <button data-a="destacados">⭐ Mensajes destacados</button>
     <button data-a="listas">📝 Nuestras listas</button>
     <button data-a="fondo">🖼️ Fondo del chat</button>
+    <button data-a="movimiento">🎬 Animaciones y efectos</button>
     <button data-a="manual">📖 Cómo se usa</button>
     ${pushSoportado() ? `<button data-a="push">🔔 Activar avisos en este celu</button><button data-a="prueba">🧪 Probar un aviso</button>` : ""}
     <button data-a="tema">🎨 Tema: ${TEMAS[temaActual()].emoji} ${TEMAS[temaActual()].nombre}${localStorage.getItem("np-tema") ? " (elegido a mano)" : " (automático)"}</button>
@@ -1391,6 +1477,9 @@ function hojaMenu() {
     if (a === "fondo") hojaFondo();
     if (a === "destacados") G.pantallaDestacados(ctxG());
     if (a === "listas") G.abrirListas(ctxG());
+    if (a === "cielo") CI.pantallaCielo(ctxCielo());
+    if (a === "pregunta") abrirPregunta();
+    if (a === "movimiento") hojaMovimiento();
     if (a === "manual") pantallaManual();
     if (a === "prueba") {
       await suscribirPush(true);

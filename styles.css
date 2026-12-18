@@ -623,3 +623,183 @@ img.sticker[style*="aspect-ratio"]{width:150px;height:auto;max-height:200px;obje
 .hab-item span{font-size:1.6rem}.hab-item small{color:var(--suave);font-size:.78rem}
 .planeta .fugaz{animation:fugaz 6s ease-in-out infinite}
 @keyframes fugaz{0%,70%{opacity:0;transform:translate(30px,-12px)}78%{opacity:1}92%{opacity:1;transform:translate(-40px,14px)}100%{opacity:0;transform:translate(-50px,18px)}}
+
+/* ===================== Movimiento ===================== */
+/* papel: suave, desde abajo · tinta: rápida · universo: lenta */
+:root{--papel-ease:cubic-bezier(.22,1,.36,1);--hoja-ease:cubic-bezier(.16,1,.3,1);--tinta-ease:cubic-bezier(.2,.8,.2,1);--rebote:cubic-bezier(.16,1.3,.3,1)}
+
+/* Pantallas */
+.pantalla{animation:pantallaEntra .26s var(--papel-ease) both}
+.pantalla.saliendo{animation:pantallaSale .14s ease-in both;pointer-events:none}
+@keyframes pantallaEntra{from{opacity:0;transform:translateY(12px)}}
+@keyframes pantallaSale{to{opacity:0;transform:translateY(-4px)}}
+
+/* Hojas de abajo */
+.hoja{background:rgba(20,20,20,calc(.42 * var(--velo-op,1)));animation:veloEntra .22s ease-out both}
+.hoja .hoja-cont{animation:hojaEntra .34s var(--hoja-ease) backwards;transition:transform .28s var(--hoja-ease);box-shadow:0 -6px 0 -2px rgba(20,20,20,.08);will-change:transform}
+.hoja.saliendo{animation:veloSale .22s ease-in both;pointer-events:none}
+.hoja.saliendo .hoja-cont{animation:hojaSale .22s cubic-bezier(.4,0,1,1) both}
+@keyframes veloEntra{from{background:rgba(20,20,20,0)}}
+@keyframes veloSale{to{background:rgba(20,20,20,0)}}
+@keyframes hojaEntra{0%{transform:translateY(100%)}82%{transform:translateY(-2px)}100%{transform:translateY(0)}}
+@keyframes hojaSale{to{transform:translateY(105%)}}
+.hoja-cont.arrastrando{user-select:none;-webkit-user-select:none}
+.tirador{width:44px;height:5px;border-radius:9px;background:var(--tinta);opacity:.3;margin:-4px auto 10px;touch-action:none;position:relative}
+.tirador::before{content:"";position:absolute;inset:-14px -40px}
+
+/* Visor de fotos */
+.visor.saliendo{animation:fundidoSale .16s ease-in both}
+@keyframes fundidoSale{to{opacity:0}}
+
+/* Mensajes nuevos: los de ella desde la izquierda, los tuyos desde la derecha */
+.fila.nueva{animation:entraOtra .24s var(--tinta-ease) both}
+.fila.mia.nueva{animation-name:entraMia}
+@keyframes entraOtra{from{opacity:0;transform:translateX(-14px) scale(.97)}}
+@keyframes entraMia{from{opacity:0;transform:translateX(14px) scale(.97)}}
+.fila.nueva .burbuja:not(.es-sticker):not(.solo-emoji){animation:tintaFresca .5s ease-out}
+@keyframes tintaFresca{0%{filter:saturate(1.35) brightness(1.04)}100%{filter:none}}
+#lista{animation:fundido .3s ease-out}
+
+/* Stickers: se pegan como una pegatina, cada uno con su inclinación */
+.burbuja.es-sticker,.burbuja.solo-emoji{rotate:var(--rot,0deg)}
+.fila.nueva .burbuja.es-sticker,.fila.nueva .burbuja.solo-emoji{animation:pegatina .4s var(--rebote) both}
+@keyframes pegatina{0%{scale:.6;rotate:-9deg;opacity:0;filter:drop-shadow(0 0 0 rgba(0,0,0,0))}60%{opacity:1}100%{scale:1;rotate:var(--rot,0deg);filter:drop-shadow(2px 3px 0 rgba(20,20,20,.18))}}
+.burbuja.es-sticker .sticker{filter:drop-shadow(2px 3px 0 rgba(20,20,20,.14))}
+
+/* Reacción nueva: salta y se subraya con tinta */
+.reacciones.reac-nueva{animation:reacPop .42s var(--rebote) both}
+.reacciones.reac-nueva::after{content:"";position:absolute;left:8%;right:8%;bottom:-5px;height:3px;border-radius:3px;background:var(--ella);transform-origin:left;animation:subrayar .35s .15s var(--tinta-ease) both}
+@keyframes reacPop{0%{scale:.4}100%{scale:1}}
+@keyframes subrayar{from{transform:scaleX(0)}}
+
+/* Botones de papel */
+button{transition:scale .16s var(--tinta-ease),background-color .2s,color .2s,border-color .2s}
+button:active:not(:disabled){scale:.94}
+.opciones button:active,.de-item:active,.li-tabs button:active{scale:.98}
+.enviar.aplasta{animation:aplasta .42s var(--rebote)}
+@keyframes aplasta{0%{scale:1}25%{scale:1.18 .8}55%{scale:.92 1.08}100%{scale:1}}
+.trazo-tinta{position:fixed;width:60px;height:30px;pointer-events:none;z-index:60}
+.trazo-tinta path{stroke-dasharray:80;stroke-dashoffset:80;animation:trazo .32s ease-out forwards,trazoSale .3s .38s ease-in forwards}
+@keyframes trazo{to{stroke-dashoffset:0}}
+@keyframes trazoSale{to{opacity:0}}
+
+/* El cielo cambia de a poco */
+body,#app,.app,.chat,.compositor,.cabecera,.burbuja,.hoja-cont,.pantalla,.tira .chip,#contador,.campo,.reacciones{transition:background-color .9s ease,color .9s ease,border-color .9s ease}
+.mensajes{transition:background-color .9s ease}
+
+/* Tira de arriba: contador, cuenta regresiva, pregunta del día y la fecha especial, todo en un renglón */
+.tira{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 4px;scrollbar-width:none;position:relative;z-index:2;flex-shrink:0;scroll-snap-type:x proximity;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%)}
+.tira::-webkit-scrollbar{display:none}
+.tira>:first-child{margin-left:auto}.tira>:last-child{margin-right:auto}
+.tira>*{flex-shrink:0;scroll-snap-align:center;animation:chipEntra .4s var(--rebote) both}
+.tira>:nth-child(2){animation-delay:.06s}.tira>:nth-child(3){animation-delay:.12s}.tira>:nth-child(4){animation-delay:.18s}
+@keyframes chipEntra{from{opacity:0;transform:translateY(-6px) scale(.9)}}
+.tira #contador{background:var(--resalta);border:2.5px solid var(--tinta);border-radius:10px;font-family:"Gaegu",cursive;font-size:1.2rem;font-weight:700;color:#141414;transform:rotate(1.5deg);display:flex;align-items:center;gap:6px;padding:2px 12px 2px 4px;white-space:nowrap}
+.tira #contador span{color:#141414;background:none;border:0;padding:0}
+.tira #contador.crece svg{animation:planetaPop .8s cubic-bezier(.2,1.4,.4,1)}
+@keyframes planetaPop{40%{scale:1.25}100%{scale:1}}
+.tira .chip{border:2.5px solid var(--tinta);border-radius:10px;background:var(--panel);color:var(--texto);font-family:"Gaegu",cursive;font-size:1.15rem;font-weight:700;padding:2px 12px;white-space:nowrap;display:flex;align-items:center}
+.tira .chip[hidden]{display:none!important}
+.tira .cuenta{transform:rotate(-1.5deg)}
+.tira .pregunta{transform:rotate(1deg);background:#FFF3D6;color:#141414}
+body[data-cielo=noche] .tira .pregunta{background:#3a3350;color:var(--texto)}
+.tira .banner{margin:0;background:var(--acento);color:#fff;transform:rotate(-1deg);font-size:1.15rem}
+
+/* Partículas con significado */
+.chispas{position:fixed;inset:0;pointer-events:none;z-index:120;overflow:hidden}
+.chispas span{position:absolute;line-height:1;will-change:transform,opacity;font-weight:900}
+
+/* Planeta: el habitante nuevo llega con un pop */
+.planeta [data-h]{transform-box:fill-box;transform-origin:center bottom}
+.planeta [data-h].recien{animation:habPop .8s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes habPop{0%{scale:0;opacity:0}60%{scale:1.3;opacity:1}100%{scale:1}}
+.hab-item.recien{animation:habCard .7s var(--rebote) both;border-color:var(--resalta);box-shadow:0 0 0 3px var(--resalta)}
+@keyframes habCard{from{transform:scale(.85) rotate(-3deg);opacity:0}}
+.ci-boton{width:100%;margin:14px 0 4px}
+
+/* Entrada: noche → papel, la rosa se abre y el título se escribe */
+#splash{animation:introPapel .9s .2s ease-out both;transition:opacity .42s ease,transform .42s ease;cursor:pointer}
+#splash::before{content:"";position:absolute;inset:0;background-image:linear-gradient(transparent 31px,rgba(80,120,200,.16) 32px);background-size:100% 32px;opacity:0;animation:fundidoIn .6s .7s ease-out forwards}
+@keyframes introPapel{from{background-color:#16151F}to{background-color:#FFFDF7}}
+@keyframes fundidoIn{to{opacity:1}}
+#splash svg{position:relative;animation:rosaSube .9s var(--papel-ease) both}
+@keyframes rosaSube{from{transform:scale(.85) translateY(14px)}}
+#splash p{position:relative;animation:none}
+#splash p span{display:inline-block;clip-path:inset(0 100% 0 0);animation:escribir .8s 1s steps(16,end) forwards}
+@keyframes escribir{to{clip-path:inset(0 0 0 0)}}
+#splash .saltar{position:relative;margin-top:14px;font-size:.85rem;color:#8a8577;opacity:0;animation:fundidoIn .4s 1.4s forwards}
+#splash.fuera{opacity:0;transform:scale(1.04)}
+
+/* Cápsula: abrir el sobre */
+.cap-abrir{margin-top:8px;border:2.5px solid currentColor;border-radius:999px;padding:8px 18px;background:#FFD23F;color:#141414;font-weight:800;animation:latirSuave 1.8s ease-in-out infinite}
+@keyframes latirSuave{50%{scale:1.06}}
+.cap-tarjeta.nueva-cap .cap-sobre{animation:capLatir 1.6s ease-in-out infinite}
+.cap-otra{margin:4px 0 0;color:inherit;opacity:.85}
+.sobre-capa{position:fixed;inset:0;z-index:90;background:rgba(15,12,30,0);display:flex;align-items:center;justify-content:center;transition:background .4s ease;perspective:900px}
+.sobre-capa.entra,.sobre-capa.abierto{background:rgba(15,12,30,.72)}
+.sobre-capa.cierra{opacity:0;transition:opacity .25s}
+.sobre-escena{width:min(86vw,360px);transform:translateY(110vh);transition:transform .6s var(--hoja-ease)}
+.sobre-capa.entra .sobre-escena,.sobre-capa.abierto .sobre-escena{transform:translateY(18vh)}
+.sobre-capa.leido .sobre-escena{transform:translateY(26vh)}
+.sobre{position:relative;width:100%;aspect-ratio:1.5;transform-style:preserve-3d}
+.sobre-atras{position:absolute;inset:0;border:3px solid #141414;border-radius:10px;background:#e9c89f}
+.sobre-frente{position:absolute;inset:0;width:100%;height:100%;z-index:3;overflow:visible}
+.solapa{position:absolute;left:0;top:0;width:100%;height:65%;transform-origin:top;transition:transform .55s cubic-bezier(.5,0,.3,1),z-index 0s .25s;z-index:4;overflow:visible}
+.sobre-capa.abierto .solapa{transform:rotateX(180deg);z-index:1}
+.sello{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);font-size:1.9rem;z-index:5;transition:opacity .2s,transform .3s}
+.sobre-capa.abierto .sello{opacity:0;transform:translate(-50%,-50%) scale(1.6)}
+.carta{position:absolute;left:6%;right:6%;top:6%;height:88%;z-index:2;background:#FFFDF7;background-image:linear-gradient(transparent 23px,rgba(80,120,200,.18) 24px);background-size:100% 24px;border:2.5px solid #141414;border-radius:8px;padding:12px 16px;color:#141414;overflow:hidden;transition:transform .8s var(--papel-ease),height .8s var(--papel-ease),box-shadow .8s}
+.carta small{display:block;color:#8a8577;font-size:.8rem;margin-bottom:6px}
+.carta p{font-family:"Gaegu",cursive;font-size:1.35rem;line-height:24px;white-space:pre-wrap;margin:0}
+.carta img{width:100%;border-radius:8px;border:2px solid #141414;margin-top:8px}
+.carta .firma{display:block;text-align:right;margin-top:6px}
+.sobre-capa.abierto .carta{transform:translateY(-14%)}
+.sobre-capa.leido .carta{transform:translateY(-82%) rotate(-1.5deg);z-index:6;overflow-y:auto;box-shadow:0 10px 0 -3px rgba(0,0,0,.25);height:min(120%,60vh)}
+.sobre-x{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:91;width:44px;height:44px;border-radius:50%;border:2.5px solid #141414;background:#FFFDF7;font-size:1.1rem}
+.sobre-ayuda{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#fff;opacity:.7;font-size:.85rem;margin:0}
+
+/* Pregunta del día */
+.pd-fecha{display:block;margin:0 4px;color:var(--suave);font-weight:700}
+.hoja-cont h3.pd-preg{font-size:1.9rem;line-height:1.1;margin:6px 4px 14px}
+.pd-resp{border:2.5px solid var(--tinta);border-radius:16px 16px 16px 6px;padding:10px 12px;margin-bottom:10px;background:var(--panel);animation:pantallaEntra .3s var(--papel-ease) both}
+.pd-resp small{font-weight:800;color:var(--suave)}
+.pd-resp p{margin:4px 0 0;white-space:pre-wrap}
+.pd-resp.suya{background:var(--ella);color:#fff;border-radius:16px 16px 6px 16px}
+.pd-resp.suya small{color:#ffe1e8}
+.pd-resp.tapada{border-style:dashed;opacity:.85}
+.pd-recuerdo{text-align:center;margin:4px 0 10px;font-size:.9rem}
+.ph-dia{border-bottom:2px dashed var(--linea);padding:6px 2px 10px;display:flex;flex-direction:column;gap:6px}
+.ph-dia b{font-family:"Gaegu",cursive;font-size:1.3rem}
+
+/* Nuestro cielo */
+.cielo-p{background:radial-gradient(120% 70% at 50% 0%,#24306b,#0d1029 70%)!important;color:#f3eee0}
+.cielo-p .barra-sup{background:transparent;border-color:rgba(255,255,255,.25);color:#fff}
+.cielo-p .barra-sup .icono{color:#fff}
+.ci-cuerpo{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:4px 10px 10px}
+.ci-intro{text-align:center;opacity:.8;font-size:.9rem;max-width:320px;margin:6px auto 4px}
+.ci-svg{width:100%;display:flex;justify-content:center}
+.ci-linea{transition:stroke-dashoffset 2.4s cubic-bezier(.45,0,.2,1) .3s}
+.cielo-p.dibuja .ci-linea{stroke-dashoffset:0}
+.ci-estrella{cursor:pointer;opacity:0;animation:estrellaNace .7s var(--d) cubic-bezier(.2,1.4,.4,1) forwards}
+.ci-estrella path{transform-box:fill-box;transform-origin:center;animation:titilar var(--tw) ease-in-out infinite}
+.ci-estrella .halo{transition:opacity .3s}
+.ci-estrella.sel .halo{opacity:.55}
+.ci-estrella.sel path{animation:none;scale:1.4}
+@keyframes estrellaNace{from{opacity:0;scale:.2}to{opacity:1;scale:1}}
+.ci-info{display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap;padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1.5px solid rgba(255,255,255,.2);min-height:64px;text-align:center}
+.ci-info div{display:flex;flex-direction:column;text-align:left}
+.ci-info b{font-family:"Gaegu",cursive;font-size:1.3rem}
+.ci-info small{opacity:.75}
+.ci-e{font-size:1.8rem}
+
+/* Ajustes de animación */
+.mv-op{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.mv-op button{flex:1;min-width:30%;border:2.5px solid var(--tinta);border-radius:12px;padding:10px 8px;background:var(--panel);font-weight:800;color:var(--texto)}
+.mv-op button.sel{background:var(--resalta);color:#141414}
+
+/* Movimiento reducido: sin desplazamientos ni partículas, solo fundidos cortitos */
+html.mov-reducido *,html.mov-reducido *::before,html.mov-reducido *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dashoffset:0}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
