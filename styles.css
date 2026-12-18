@@ -803,3 +803,17 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+.rosa-sacudon{position:fixed;left:50%;bottom:-10px;z-index:80;pointer-events:none;transform:translateX(-50%);animation:rosaSube2 1.4s ease-in-out forwards}
+.rosa-sacudon img{animation:sacude .18s ease-in-out 6 alternate .25s;transform-origin:50% 90%}
+@keyframes rosaSube2{0%{transform:translate(-50%,110%)}20%{transform:translate(-50%,0)}80%{transform:translate(-50%,0)}100%{transform:translate(-50%,120%)}}
+@keyframes sacude{from{rotate:-9deg}to{rotate:9deg}}
+.panda-pisoton img,.rosa-sacudon img{display:block;filter:drop-shadow(0 6px 0 rgba(0,0,0,.15))}
+.planeta image{image-rendering:auto}
+.planeta .rosa-pl{transform-box:fill-box;transform-origin:50% 100%;animation:rosaMece 5s ease-in-out infinite}
+@keyframes rosaMece{0%,100%{rotate:-2deg}50%{rotate:2deg}}
+#splash .intro-rosa{position:relative;width:170px;height:190px;animation:rosaSube .9s var(--papel-ease) both}
+#splash .intro-rosa img{position:absolute;left:50%;bottom:0;height:100%;transform:translateX(-50%);filter:drop-shadow(0 6px 0 rgba(0,0,0,.12))}
+#splash .intro-rosa .r0{height:88%;animation:capulloSale .35s .75s ease-in forwards}
+#splash .intro-rosa .r2{opacity:0;animation:rosaAbre .7s .8s cubic-bezier(.2,1.5,.4,1) forwards;transform-origin:50% 100%}
+@keyframes capulloSale{to{opacity:0;scale:1.08}}
+@keyframes rosaAbre{0%{opacity:0;scale:.6}100%{opacity:1;scale:1}}

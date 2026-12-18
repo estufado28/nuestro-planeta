@@ -47,16 +47,7 @@ export function latidoGrande(texto) {
 export function splash() {
   const el = document.createElement("div");
   el.id = "splash";
-  let petalos = "";
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 360;
-    petalos += `<ellipse class="pet" style="animation-delay:${0.25 + 0.07 * i}s" cx="0" cy="-22" rx="15" ry="22" transform="rotate(${a})" fill="${i % 2 ? "#e83e6c" : "#ff5c8a"}" stroke="#141414" stroke-width="2"/>`;
-  }
-  el.innerHTML = `<svg viewBox="-60 -60 120 140" width="170">
-      <path d="M0 18 C-3 40 3 56 0 76" stroke="#3fb34f" stroke-width="6" fill="none" stroke-linecap="round" class="tallo"/>
-      <path class="hoja" d="M0 48 C-16 38 -26 46 -22 54 C-12 56 -4 52 0 48z" fill="#3fb34f"/>
-      <g>${petalos}<circle class="pet" style="animation-delay:.85s" r="16" fill="#ff7a9a" stroke="#141414" stroke-width="2.5"/></g>
-    </svg><p><span>Nuestro planeta</span></p><small class="saltar">tocá para entrar</small>`;
+  el.innerHTML = `<div class="intro-rosa"><img class="r0" src="sprites/rosa-0.webp" alt=""><img class="r2" src="sprites/rosa-2.webp" alt=""></div><p><span>Nuestro planeta</span></p><small class="saltar">tocá para entrar</small>`;
   document.body.append(el);
   let fuera = false;
   const salir = () => { if (fuera) return; fuera = true; el.classList.add("fuera"); setTimeout(() => el.remove(), 450); };
@@ -91,37 +82,27 @@ export function planetaSVG(r, grande = false) {
     const x = 100 + Math.cos(a) * d, y = 100 + Math.sin(a) * d * 0.9;
     s += `<circle class="est" style="animation-delay:${(semilla(i + 7) * 3).toFixed(2)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(1 + semilla(i + 3) * 1.6).toFixed(1)}" fill="#fff"/>`;
   }
-  // planeta
-  s += `<circle cx="100" cy="140" r="52" fill="#ffc2d4" stroke="#141414" stroke-width="3.5"/><circle cx="80" cy="132" r="9" fill="#f2a5bd"/><circle cx="118" cy="158" r="7" fill="#f2a5bd"/><circle cx="124" cy="124" r="4" fill="#f2a5bd"/>`;
-  // rosa
-  if (petalos === 0) {
-    s += `<g transform="rotate(18 100 88)"><path d="M100 90 C99 76 101 66 100 58" stroke="#3fb34f" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="100" cy="52" rx="8" ry="11" fill="#c9184a"/><path d="M92 58 q8 6 16 0" fill="#3fb34f"/></g>`;
-  } else {
-    s += `<path d="M100 90 C98 76 102 66 100 56" stroke="#3fb34f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M100 76 C90 70 84 74 86 80 C92 82 97 80 100 76z" fill="#3fb34f"/>`;
-    for (let i = 0; i < petalos; i++) {
-      const a = (i / petalos) * 360;
-      s += `<ellipse cx="100" cy="38" rx="7" ry="12" transform="rotate(${a} 100 48)" fill="${i % 2 ? "#e83e6c" : "#ff5c8a"}" stroke="#141414" stroke-width="1.6"/>`;
-    }
-    s += `<circle cx="100" cy="48" r="8" fill="#ff7a9a" stroke="#141414" stroke-width="2"/>`;
-  }
-  // habitantes que van llegando con los días que hablan los dos
+  // planeta y su gente (dibujos kawaii en sprites/)
+  const img = (n, x, y, w, h, extra = "") => `<image href="sprites/${n}.webp" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet" ${extra}/>`;
   const dh = r.diasHablados || 0;
-  const en = (ang, inner, k = 1, id = "") => { const a = ang * Math.PI / 180; return `<g class="hab" data-h="${id}" transform="translate(${(100 + 51 * Math.sin(a)).toFixed(1)} ${(140 - 51 * Math.cos(a)).toFixed(1)}) rotate(${ang}) scale(${k})">${inner}</g>`; };
   const tiene = (id) => HABITANTES.find((x) => x.id === id).dias <= dh;
-  if (tiene("luna")) s += `<g class="hab" data-h="luna"><circle cx="34" cy="34" r="14" fill="#FFE9A8" stroke="#141414" stroke-width="2.5"/><circle cx="41" cy="29" r="12" style="fill:var(--papel,#FFFDF7)"/></g>`;
-  if (tiene("fugaz")) s += `<g class="fugaz" data-h="fugaz"><path d="M150 18 L182 6" stroke="#FFD23F" stroke-width="3" stroke-linecap="round"/><path d="M150 18 l3-6 3 6-6-3h6z" fill="#FFD23F" stroke="#141414" stroke-width="1"/></g>`;
-  if (tiene("volcanes")) s += en(-44, `<path d="M-15 2 l7-12 h5 l7 12z" fill="#8a5a44" stroke="#141414" stroke-width="2"/><path d="M-8 -10 q2.5-5 5 0" fill="none" stroke="#ff7a3d" stroke-width="2"/><path d="M1 2 l5-9 h4 l5 9z" fill="#a06a50" stroke="#141414" stroke-width="2"/>`, .85, "volcanes");
-  if (tiene("zorro")) s += en(-68, `<path d="M-9 -6 q-11 0-14-10 q9 1 13 5z" fill="#ff8a3d" stroke="#141414" stroke-width="1.8"/><ellipse cx="0" cy="-6" rx="10" ry="6.5" fill="#ff8a3d" stroke="#141414" stroke-width="1.8"/><path d="M5 -17 l2-8 4 6z M11 -17 l4-7 1 8z" fill="#ff8a3d" stroke="#141414" stroke-width="1.6"/><circle cx="10" cy="-12" r="6.5" fill="#ff8a3d" stroke="#141414" stroke-width="1.8"/><path d="M13 -9 l4 0 -2.5 3z" fill="#fff"/><circle cx="11" cy="-13" r="1.2" fill="#141414"/>`, .85, "zorro");
-  if (tiene("dados")) s += `<g class="hab" data-h="dados"><rect x="76" y="160" width="13" height="13" rx="3" fill="#fff" stroke="#141414" stroke-width="2" transform="rotate(-12 82 166)"/><circle cx="82" cy="166" r="1.6" fill="#D11F45"/><rect x="92" y="164" width="13" height="13" rx="3" fill="#fff" stroke="#141414" stroke-width="2" transform="rotate(14 98 170)"/><circle cx="95.5" cy="167.5" r="1.4" fill="#D11F45"/><circle cx="100.5" cy="172.5" r="1.4" fill="#D11F45"/></g>`;
-  if (tiene("baobab")) s += en(68, `<path d="M0 2 v-12" stroke="#7a4b2a" stroke-width="5" stroke-linecap="round"/><circle cx="-6" cy="-15" r="7" fill="#3fb34f" stroke="#141414" stroke-width="1.8"/><circle cx="5" cy="-17" r="8" fill="#5ccc63" stroke="#141414" stroke-width="1.8"/><circle cx="0" cy="-23" r="6" fill="#3fb34f" stroke="#141414" stroke-width="1.8"/>`, .9, "baobab");
-  if (tiene("pizza")) s += `<g class="hab" data-h="pizza"><path d="M118 164 l20 -6 -6 18z" fill="#FFD23F" stroke="#141414" stroke-width="2" stroke-linejoin="round"/><path d="M118 164 l20 -6" stroke="#e0a060" stroke-width="4"/><circle cx="128" cy="166" r="2" fill="#e83e6c"/><circle cx="132" cy="171" r="1.6" fill="#e83e6c"/></g>`;
-  if (tiene("farol")) s += en(-90, `<path d="M0 2 v-22" stroke="#141414" stroke-width="2.5"/><circle cx="0" cy="-25" r="9" fill="#FFE27A" opacity=".35"/><rect x="-5" y="-30" width="10" height="10" rx="2" fill="#FFE27A" stroke="#141414" stroke-width="2"/>`, 1, "farol");
-  if (tiene("fanal") && petalos >= 12) s += `<path data-h="fanal" d="M78 92 v-46 a22 22 0 0 1 44 0 v46z" fill="rgba(200,230,255,.25)" stroke="#9cc7e6" stroke-width="2.2"/>`;
-  if (tiene("tablero")) s += `<g class="hab" data-h="tablero"><rect x="58" y="150" width="16" height="16" fill="#fff" stroke="#141414" stroke-width="1.8" transform="rotate(-8 66 158)"/><rect x="58" y="150" width="8" height="8" fill="#141414" transform="rotate(-8 66 158)"/><rect x="66" y="158" width="8" height="8" fill="#141414" transform="rotate(-8 66 158)"/></g>`;
-  // panda: aparece con 4 logros
-  if (logrosOk >= 4) {
-    s += `<g transform="translate(140 92) scale(.42)"><ellipse cx="0" cy="26" rx="25" ry="21" fill="#fff" stroke="#141414" stroke-width="4"/><circle cx="-23" cy="-27" r="10" fill="#141414"/><circle cx="23" cy="-27" r="10" fill="#141414"/><ellipse cx="0" cy="-4" rx="31" ry="28" fill="#fff" stroke="#141414" stroke-width="4"/><ellipse cx="-11" cy="-6" rx="7" ry="9" transform="rotate(25 -11 -6)" fill="#141414"/><ellipse cx="11" cy="-6" rx="7" ry="9" transform="rotate(-25 11 -6)" fill="#141414"/><ellipse cx="0" cy="6" rx="4" ry="3" fill="#141414"/><ellipse cx="-18" cy="40" rx="9" ry="7" fill="#141414"/><ellipse cx="18" cy="40" rx="9" ry="7" fill="#141414"/></g>`;
-  }
+  // parado sobre la superficie: ang en grados desde arriba
+  const en = (ang, n, w, h, id) => { const a = ang * Math.PI / 180; return `<g class="hab" data-h="${id}" transform="translate(${(100 + 50 * Math.sin(a)).toFixed(1)} ${(141 - 50 * Math.cos(a)).toFixed(1)}) rotate(${(ang * .6).toFixed(1)})">${img(n, -w / 2, -h + 4, w, h)}</g>`; };
+  if (tiene("luna")) s += `<g class="hab" data-h="luna">${img("luna", 10, 8, 40, 44)}</g>`;
+  if (tiene("fugaz")) s += `<g class="fugaz" data-h="fugaz">${img("fugaz", 136, 2, 58, 40)}</g>`;
+  s += img("planeta", 46, 87, 108, 108, 'class="pl-base"');
+  if (tiene("farol")) s += en(-64, "farol", 20, 40, "farol");
+  if (tiene("volcanes")) s += en(-38, "volcanes", 34, 33, "volcanes");
+  if (tiene("baobab")) s += en(66, "baobab", 38, 38, "baobab");
+  if (logrosOk >= 4) s += en(38, "panda", 34, 36, "panda");
+  if (tiene("zorro")) s += `<g class="hab" data-h="zorro">${img("zorro", 56, 112, 30, 32)}</g>`;
+  if (tiene("tablero")) s += `<g class="hab" data-h="tablero">${img("tablero", 56, 146, 26, 24)}</g>`;
+  if (tiene("dados")) s += `<g class="hab" data-h="dados">${img("dados", 86, 156, 24, 26)}</g>`;
+  if (tiene("pizza")) s += `<g class="hab" data-h="pizza">${img("pizza", 116, 148, 26, 26)}</g>`;
+  // la rosa: capullo, medio abierta o en plena flor según la racha
+  const etapa = petalos === 0 ? 0 : petalos <= 6 ? 1 : 2;
+  s += `<g class="rosa-pl">${img(`rosa-${etapa}`, 70, 34, 60, 60)}</g>`;
+  if (tiene("fanal") && petalos >= 12) s += `<path data-h="fanal" d="M70 94 v-42 a30 30 0 0 1 60 0 v42z" fill="rgba(200,230,255,.22)" stroke="#9cc7e6" stroke-width="2.2"/><path d="M78 56 q4 -14 14 -18" stroke="rgba(255,255,255,.8)" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   return s + "</svg>";
 }
 
@@ -151,11 +132,16 @@ export function efectoZumbido(tipo, texto) {
   if (tipo === "panda") {
     const el = document.createElement("div");
     el.className = "panda-pisoton";
-    el.innerHTML = `<svg viewBox="-60 -70 120 140" width="220" aria-hidden="true"><g stroke="#141414" stroke-width="4"><ellipse cx="0" cy="34" rx="34" ry="30" fill="#fff"/><ellipse cx="-22" cy="58" rx="13" ry="9" fill="#141414"/><ellipse cx="22" cy="58" rx="13" ry="9" fill="#141414"/><circle cx="-30" cy="-36" r="14" fill="#141414"/><circle cx="30" cy="-36" r="14" fill="#141414"/><ellipse cx="0" cy="-6" rx="42" ry="38" fill="#fff"/></g><ellipse cx="-15" cy="-8" rx="10" ry="13" transform="rotate(25 -15 -8)" fill="#141414"/><ellipse cx="15" cy="-8" rx="10" ry="13" transform="rotate(-25 15 -8)" fill="#141414"/><path d="M-20 -14 l10 4 M20 -14 l-10 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/><ellipse cx="0" cy="8" rx="6" ry="4" fill="#141414"/><path d="M-7 16 q7 6 14 0" stroke="#141414" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+    el.innerHTML = `<img src="sprites/panda-salto.webp" width="230" alt="">`;
     document.body.append(el);
     [480, 900].forEach((ms) => setTimeout(() => { temblar(); vib([90]); golpe(110, 0.35, 0.5); }, ms));
     setTimeout(() => el.remove(), 1700);
   } else {
+    const el = document.createElement("div");
+    el.className = "rosa-sacudon";
+    el.innerHTML = `<img src="sprites/rosa-sacude.webp" width="230" alt="">`;
+    document.body.append(el);
+    setTimeout(() => el.remove(), 1500);
     [0, 380].forEach((ms) => setTimeout(() => { temblar(); vib([60]); golpe(1320, 0.25, 0.18); golpe(1760, 0.3, 0.14, 0.09); }, ms));
     lluvia(["🌸", "🌹"], 26);
   }
