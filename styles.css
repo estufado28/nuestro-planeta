@@ -884,3 +884,10 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 .en-caja.abierto .carta{transform:translateY(-62%)}
 .rg-lista{padding-left:1.6em;margin:0}
 .rg-lista li{font-family:"Gaegu",cursive;font-size:1.3rem;margin:6px 0;padding-bottom:6px;border-bottom:1.5px dashed var(--linea)}
+
+/* Gaegu no trae ñ ni tildes: en el regalo y las cartas va Mali, que sí las tiene */
+.rg-titulo h2,.rg-de{font-family:"Mali","Gaegu",cursive;font-weight:600;font-size:1.85rem;line-height:1.2}
+.rg-ayuda,.rg-toca{font-family:"Mali","Gaegu",cursive;font-size:1.08rem;line-height:1.4}
+.rg-texto{font-family:"Mali","Gaegu",cursive;font-size:1.22rem}
+.sobre .carta p{font-family:"Mali","Gaegu",cursive;font-size:1.02rem}
+.rg-lista{font-family:"Mali","Gaegu",cursive;font-size:1rem;line-height:1.45}
