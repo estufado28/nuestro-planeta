@@ -55,7 +55,7 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     <div class="rg-final" hidden>
       <button class="boton rg-carta">💌 Abrir tu carta</button>
       <button class="g-link rg-releer">📖 Volver a leer los 24 pétalos</button>
-      ${c.cancion ? `<div class="rg-musica"><iframe src="https://open.spotify.com/embed/track/${ctx.esc(c.cancion)}" height="80" allow="encrypted-media" loading="lazy"></iframe></div>` : ""}
+      ${c.youtube ? `<div class="rg-musica"><button class="boton rg-play">🎵 ${ctx.esc(c.tema || "Escuchar tu canción")}</button></div>` : ""}
     </div>
   </div>`);
   document.body.append(el);
@@ -101,6 +101,13 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     if (abiertos >= total && !el.classList.contains("florecida")) florecer(true);
   };
   el.querySelector(".rg-carta").onclick = () => abrirSobre({ texto: c.carta || "", foto: null, de: ctx.nombreDe(regalo.de), fecha: "tu cumpleaños número 24", esc: ctx.esc });
+  // la canción suena acá adentro, sin cuenta y sin salir de la app
+  el.querySelector(".rg-play")?.addEventListener("click", () => {
+    const m = el.querySelector(".rg-musica");
+    m.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(c.youtube)}?autoplay=1&playsinline=1&rel=0" title="Tu canción" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    el.classList.add("sonando");
+    setTimeout(() => m.scrollIntoView({ behavior: "smooth", block: "nearest" }), 80);
+  });
   el.querySelector(".rg-releer").onclick = () => {
     const h = ctx.hoja(`<h3>🌹 Tus 24 pétalos</h3><ol class="rg-lista">${razones.map((r) => `<li>${ctx.esc(r)}</li>`).join("")}</ol>`);
     h.querySelector(".hoja-cont")?.classList.add("rg-hoja");

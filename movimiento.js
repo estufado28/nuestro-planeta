@@ -144,10 +144,19 @@ export function abrirSobre({ texto, foto, de, fecha, esc }) {
   document.body.append(el);
   const cerrar = () => { el.classList.add("cierra"); setTimeout(() => el.remove(), 260); };
   el.addEventListener("click", (e) => { if (e.target === el || e.target.closest(".sobre-x")) cerrar(); });
-  if (reducido()) { el.classList.add("abierto", "leido"); return; }
+  // una carta larga se despliega entera (con scroll solo si no entra en la pantalla)
+  const desplegar = () => {
+    const carta = el.querySelector(".carta"), H = innerHeight, hs = el.querySelector(".sobre").offsetHeight;
+    const pide = carta.scrollHeight + 8;
+    if (pide <= Math.min(hs * 1.2, H * .6)) return;
+    const alto = Math.min(pide, H - 150), arriba = Math.max(66, (H - alto) / 2 - 20);
+    carta.style.height = `${alto}px`;
+    carta.style.transform = `translateY(${arriba - (H / 2 + H * .26 - hs / 2 + hs * .06)}px) rotate(-.6deg)`;
+  };
+  if (reducido()) { el.classList.add("abierto", "leido"); desplegar(); return; }
   requestAnimationFrame(() => el.classList.add("entra"));
   setTimeout(() => el.classList.add("abierto"), 650);
-  setTimeout(() => { el.classList.add("leido"); chispasEn(el.querySelector(".carta"), "petalos"); }, 1250);
+  setTimeout(() => { el.classList.add("leido"); desplegar(); chispasEn(el.querySelector(".carta"), "petalos"); }, 1250);
 }
 
 // ---------- Entrada a la app: la rosa se abre, el papel aparece y el título se escribe ----------
