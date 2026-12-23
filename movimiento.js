@@ -129,16 +129,17 @@ export function chispasEn(el, tipo) {
 }
 
 // ---------- Cápsula: se abre como un sobre de verdad ----------
-export function abrirSobre({ texto, foto, de, fecha, esc }) {
+export function abrirSobre({ texto, foto, de, fecha, esc, caja }) {
   const el = document.createElement("div");
-  el.className = "sobre-capa";
+  el.className = caja ? "sobre-capa en-caja" : "sobre-capa";
+  const pieza = (cl, d) => `<svg class="${cl}" viewBox="0 0 300 240">${d}</svg>`;
   el.innerHTML = `<div class="sobre-escena">
       <div class="sobre">
-        <div class="sobre-atras"></div>
+        ${caja ? pieza("caja-fondo", caja.fondo) : `<div class="sobre-atras"></div>`}
         <div class="carta"><small>De ${esc(de)} · ${esc(fecha)}</small>${texto ? `<p>${esc(texto)}</p>` : ""}${foto ? `<img src="${esc(foto)}" alt="">` : ""}<span class="firma">💋💋</span></div>
-        <svg class="sobre-frente" viewBox="0 0 300 200" preserveAspectRatio="none"><path d="M2 2 L150 112 L298 2 L298 198 L2 198 Z" fill="#f7e3c7" stroke="#141414" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="M4 196 L128 100 M296 196 L172 100" stroke="rgba(20,20,20,.25)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+        ${caja ? pieza("caja-frente", caja.frente) + pieza("caja-tapa", caja.tapa) : `<svg class="sobre-frente" viewBox="0 0 300 200" preserveAspectRatio="none"><path d="M2 2 L150 112 L298 2 L298 198 L2 198 Z" fill="#f7e3c7" stroke="#141414" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="M4 196 L128 100 M296 196 L172 100" stroke="rgba(20,20,20,.25)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
         <svg class="solapa" viewBox="0 0 300 130" preserveAspectRatio="none"><path d="M2 2 L150 128 L298 2 Z" fill="#ecc99e" stroke="#141414" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
-        <div class="sello">🌹</div>
+        <div class="sello">🌹</div>`}
       </div>
     </div><button class="sobre-x" aria-label="Cerrar">✕</button><p class="sobre-ayuda">Tocá afuera para cerrar</p>`;
   document.body.append(el);
@@ -151,7 +152,7 @@ export function abrirSobre({ texto, foto, de, fecha, esc }) {
     if (pide <= Math.min(hs * 1.2, H * .6)) return;
     const alto = Math.min(pide, H - 150), arriba = Math.max(66, (H - alto) / 2 - 20);
     carta.style.height = `${alto}px`;
-    carta.style.transform = `translateY(${arriba - (H / 2 + H * .26 - hs / 2 + hs * .06)}px) rotate(-.6deg)`;
+    carta.style.transform = `translateY(${arriba - (H / 2 + H * .26 - hs / 2 + carta.offsetTop)}px) rotate(-.6deg)`;
   };
   if (reducido()) { el.classList.add("abierto", "leido"); desplegar(); return; }
   requestAnimationFrame(() => el.classList.add("entra"));

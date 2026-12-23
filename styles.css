@@ -852,6 +852,35 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 .rg-final{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px;width:min(90vw,380px);animation:pantallaEntra .6s .4s var(--papel-ease) both}
 .rg-final .boton{width:100%;font-size:1.15rem;background:#FF3D5E;color:#fff}
 .rg-final .g-link{color:#ffd6e1}
-.rg-musica{width:100%}.rg-musica iframe{display:block;width:100%;height:210px;border:0;border-radius:14px}.rg-play{width:100%;background:#FFD23F;color:#141414}
+.rg-mini{align-self:flex-start;display:flex;align-items:center;gap:8px;max-width:calc(100% - 56px);background:rgba(255,255,255,.12);border-radius:14px;padding:5px 6px 5px 5px;font-size:.82rem;font-weight:700;opacity:0;transition:opacity .6s}
+.empezado .rg-mini{opacity:1}
+.rg-mini iframe{width:64px;height:38px;border:0;border-radius:10px;flex:none;pointer-events:none}
+.rg-mini span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rg-pausa{width:34px;height:34px;border-radius:50%;border:0;background:#FFD23F;color:#141414;font-size:.95rem;flex:none}
+.rg-mini.frenada .rg-pausa{animation:frenadaLate 1s ease-in-out infinite}@keyframes frenadaLate{50%{transform:scale(1.2);box-shadow:0 0 0 7px rgba(255,210,63,.3)}}
+.rg-mini.trabada{flex-wrap:wrap;max-width:none;align-self:center;margin-top:44px}.rg-mini.trabada iframe{width:min(84vw,320px);height:180px;pointer-events:auto}
+.rg-x{z-index:6}
+.rg-intro{position:absolute;inset:0;z-index:5;border:0;background:none;color:#fff7ea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:"Gaegu",cursive}
+.rg-intro svg{width:min(64vw,270px);overflow:visible;filter:drop-shadow(0 0 34px rgba(255,120,160,.45));animation:cajaEspera 2.4s ease-in-out infinite}
+.rg-de{font-size:2.1rem;line-height:1.05;color:#ffd6e1}.rg-toca{font-size:1.35rem;opacity:.85;animation:latidoTxt 1.8s ease-in-out infinite}
+.rg-tapa{transform-box:view-box;transform-origin:150px 100px}
+@keyframes cajaEspera{0%,60%,100%{transform:rotate(0)}68%{transform:rotate(-3deg) translateY(-6px)}76%{transform:rotate(3deg)}84%{transform:rotate(-2deg) translateY(-3px)}92%{transform:rotate(1deg)}}
+@keyframes latidoTxt{50%{opacity:.45}}
+.abriendo .rg-intro svg{animation:cajaBaja .6s .7s ease-in forwards}
+.abriendo .rg-tapa{animation:tapaVuela .9s cubic-bezier(.2,.8,.4,1) forwards}
+.abriendo .rg-de,.abriendo .rg-toca{opacity:0;animation:none;transition:opacity .25s}
+@keyframes tapaVuela{0%{transform:translateY(8px)}100%{transform:translate(90px,-260px) rotate(50deg);opacity:0}}
+@keyframes cajaBaja{to{transform:translateY(38vh) scale(.7);opacity:0}}
+.regalo:not(.empezado) :is(.rg-titulo,.rg-escena,.rg-ayuda,.rg-final){visibility:hidden}
+.regalo:not(.empezado) .rg-titulo h2{animation:none}
+.empezado .rg-escena{animation:rosaCrece 1.1s cubic-bezier(.2,1.3,.4,1) both;transform-origin:50% 100%}
+@keyframes rosaCrece{from{transform:translateY(60px) scale(.15);opacity:0}}
+/* La carta sale de una caja */
+.en-caja .sobre{aspect-ratio:1.25}
+.caja-fondo,.caja-frente,.caja-tapa{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.caja-frente{z-index:3}.caja-tapa{z-index:4;transform-origin:50% 40%;transition:transform .7s cubic-bezier(.2,.8,.4,1),opacity .5s .2s}
+.sobre-capa.abierto .caja-tapa{transform:translate(34%,-120%) rotate(42deg);opacity:0}
+.en-caja .carta{top:50%;height:44%}
+.en-caja.abierto .carta{transform:translateY(-62%)}
 .rg-lista{padding-left:1.6em;margin:0}
 .rg-lista li{font-family:"Gaegu",cursive;font-size:1.3rem;margin:6px 0;padding-bottom:6px;border-bottom:1.5px dashed var(--linea)}
