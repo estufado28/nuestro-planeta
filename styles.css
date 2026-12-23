@@ -891,3 +891,5 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 .rg-texto{font-family:"Mali","Gaegu",cursive;font-size:1.22rem}
 .sobre .carta p{font-family:"Mali","Gaegu",cursive;font-size:1.02rem}
 .rg-lista{font-family:"Mali","Gaegu",cursive;font-size:1rem;line-height:1.45}
+.rg-sigue{display:block;text-align:right;font-weight:700;color:#b0305a;font-size:.82rem}
+.rg-tarjeta{cursor:pointer;-webkit-user-select:none;user-select:none}

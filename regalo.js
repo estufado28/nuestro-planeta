@@ -92,7 +92,7 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
       </svg>
     </div>
     <p class="rg-ayuda"></p>
-    <div class="rg-tarjeta" hidden><small class="rg-num"></small><p class="rg-texto"></p><button class="rg-seguir">Seguir 🌹</button></div>
+    <div class="rg-tarjeta" hidden><small class="rg-num"></small><p class="rg-texto"></p><small class="rg-sigue"></small></div>
     <div class="rg-final" hidden>
       <button class="boton rg-carta">🎁 Queda un regalo más</button>
       <button class="g-link rg-releer">📖 Volver a leer los 24 pétalos</button>
@@ -140,8 +140,14 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     tarjeta.querySelector(".rg-texto").textContent = razones[i] || "";
     tarjeta.hidden = false; tarjeta.classList.remove("entra"); void tarjeta.offsetWidth; tarjeta.classList.add("entra");
   };
-  el.querySelector(".rg-rosa").addEventListener("click", () => {
-    if (!tarjeta.hidden || abiertos >= total) return;
+  // un solo toque por pétalo, en cualquier parte: abre el siguiente y cambia la tarjeta
+  let ultimo = 0;
+  el.addEventListener("click", (e) => {
+    if (!el.classList.contains("empezado") || el.classList.contains("florecida")) return;
+    if (e.target.closest(".rg-x, .rg-mini, .rg-intro, .rg-final")) return;
+    if (Date.now() - ultimo < 450) return; // que un doble toque no se saltee una razón
+    ultimo = Date.now();
+    if (abiertos >= total) { tarjeta.hidden = true; return florecer(true); }
     const p = el.querySelector(`.rg-pet[data-i="${abiertos}"]`);
     p?.classList.add("abierto");
     ctx.vibrar?.(18);
@@ -150,12 +156,9 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     mostrar(abiertos);
     abiertos++;
     if (!vistaPrevia) guardar(regalo.id, abiertos);
+    tarjeta.querySelector(".rg-sigue").textContent = abiertos >= total ? "Tocá para ver florecer tu rosa 🌹" : "Tocá para el siguiente";
     pintarAyuda();
   });
-  el.querySelector(".rg-seguir").onclick = () => {
-    tarjeta.hidden = true;
-    if (abiertos >= total && !el.classList.contains("florecida")) florecer(true);
-  };
   el.querySelector(".rg-carta").onclick = () => abrirSobre({ texto: c.carta || "", foto: null, de: ctx.nombreDe(regalo.de), fecha: "tu cumpleaños número 24", esc: ctx.esc, caja: CAJA });
   el.querySelector(".rg-releer").onclick = () => {
     const h = ctx.hoja(`<h3>🌹 Tus 24 pétalos</h3><ol class="rg-lista">${razones.map((r) => `<li>${ctx.esc(r)}</li>`).join("")}</ol>`);
