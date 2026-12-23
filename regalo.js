@@ -97,11 +97,13 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
         <path class="rg-tallo" d="M0 30 C -6 70 6 108 0 148" stroke="#141414" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M0 30 C -6 70 6 108 0 148" stroke="#4fbf57" stroke-width="7.5" fill="none" stroke-linecap="round"/>
         <g stroke="#141414" stroke-width="2.6" stroke-linejoin="round"><path d="M-1 128 C -20 100 -50 104 -60 118 C -44 136 -18 138 -1 128Z" fill="#4fbf57"/><path d="M1 136 C 20 108 50 110 60 124 C 44 143 18 146 1 136Z" fill="#6bd06f"/></g>
         <path d="M-8 125 C -24 116 -38 114 -50 118 M8 133 C 24 123 38 120 50 124" stroke="rgba(20,60,25,.55)" stroke-width="2" fill="none" stroke-linecap="round"/>
-        <g class="rg-petalos">${petSVG}</g>
+        <g class="rg-flor"><g class="rg-petalos">${petSVG}</g>
         <g class="rg-centro"><circle r="25" fill="#ff8aa2" stroke="#141414" stroke-width="2.6"/><path d="M-20 -8 C -16 -22 12 -26 20 -9 C 8 -17 -8 -17 -20 -8Z" fill="#ffc2cf" opacity=".7"/>
           <g fill="#ff4f74" opacity=".6"><ellipse cx="-14" cy="6" rx="4.6" ry="3"/><ellipse cx="14" cy="6" rx="4.6" ry="3"/></g>
           <g class="rg-duerme" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round"><path d="M-13 -1 Q -9 3 -5 -1 M5 -1 Q 9 3 13 -1 M-2 8 Q 0 9.5 2 8"/></g>
-          <g class="rg-rie" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M-13 1 Q -9 -5 -5 1 M5 1 Q 9 -5 13 1"/><path d="M-5 5 Q 0 14 5 5Z" fill="#a3122f"/></g></g>
+          <g class="rg-espia" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round"><path d="M-13 -1 Q -9 3 -5 -1 M-3 7 Q 0 10 3 7"/><circle cx="9" cy="-.5" r="2.6" fill="#141414" stroke="none"/></g>
+          <g class="rg-mira" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round"><path d="M-4 6 Q 0 10.5 4 6"/><g fill="#141414" stroke="none"><circle cx="-9" cy="-1" r="3.1"/><circle cx="9" cy="-1" r="3.1"/></g><g fill="#fff" stroke="none"><circle cx="-8" cy="-2.2" r="1.1"/><circle cx="10" cy="-2.2" r="1.1"/></g></g>
+          <g class="rg-rie" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M-13 1 Q -9 -5 -5 1 M5 1 Q 9 -5 13 1"/><path d="M-5 5 Q 0 14 5 5Z" fill="#a3122f"/></g></g></g>
       </svg>
     </div>
     <p class="rg-ayuda"></p>
@@ -117,6 +119,7 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     </button>
   </div>`);
   document.body.append(el);
+  new Image().src = "stickers/cumple/abrazo-cumple.webp";
   const musica = c.youtube ? reproductor(el, c.youtube) : null;
   const intro = el.querySelector(".rg-intro");
   intro.onclick = () => {
@@ -131,6 +134,12 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
   };
 
   const ayuda = el.querySelector(".rg-ayuda"), tarjeta = el.querySelector(".rg-tarjeta"), fin = el.querySelector(".rg-final");
+  // la rosa crece y se va despertando con cada pétalo
+  const crecer = () => {
+    el.style.setProperty("--crece", (.7 + .24 * (abiertos / total)).toFixed(3));
+    el.dataset.cara = abiertos >= total * .75 ? "mira" : abiertos >= total * .5 ? "espia" : "duerme";
+  };
+  crecer();
   const pintarAyuda = () => {
     const faltan = total - abiertos;
     ayuda.textContent = abiertos === 0 ? `Tocá la rosa: tiene ${total} pétalos, uno por cada año 🌹` : faltan ? `Faltan ${faltan} ${faltan === 1 ? "pétalo" : "pétalos"}` : "";
@@ -168,11 +177,12 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     if (r) chispas(r.left + r.width / 2, r.top + r.height / 2, "tinta");
     mostrar(abiertos);
     abiertos++;
+    crecer();
     if (!vistaPrevia) guardar(regalo.id, abiertos);
     tarjeta.querySelector(".rg-sigue").textContent = abiertos >= total ? "Tocá para ver florecer tu rosa 🌹" : "Tocá para el siguiente";
     pintarAyuda();
   });
-  el.querySelector(".rg-carta").onclick = () => abrirSobre({ texto: c.carta || "", foto: null, de: ctx.nombreDe(regalo.de), fecha: "tu cumpleaños número 24", esc: ctx.esc, caja: CAJA });
+  el.querySelector(".rg-carta").onclick = () => abrirSobre({ texto: c.carta || "", foto: null, de: ctx.nombreDe(regalo.de), fecha: "tu cumpleaños número 24", esc: ctx.esc, caja: CAJA, dibujo: "stickers/cumple/abrazo-cumple.webp" });
   el.querySelector(".rg-releer").onclick = () => {
     const h = ctx.hoja(`<h3>🌹 Tus 24 pétalos</h3><ol class="rg-lista">${razones.map((r) => `<li>${ctx.esc(r)}</li>`).join("")}</ol>`);
     h.querySelector(".hoja-cont")?.classList.add("rg-hoja");

@@ -129,14 +129,14 @@ export function chispasEn(el, tipo) {
 }
 
 // ---------- Cápsula: se abre como un sobre de verdad ----------
-export function abrirSobre({ texto, foto, de, fecha, esc, caja }) {
+export function abrirSobre({ texto, foto, de, fecha, esc, caja, dibujo }) {
   const el = document.createElement("div");
   el.className = caja ? "sobre-capa en-caja" : "sobre-capa";
   const pieza = (cl, d) => `<svg class="${cl}" viewBox="0 0 300 240">${d}</svg>`;
   el.innerHTML = `<div class="sobre-escena">
       <div class="sobre">
         ${caja ? pieza("caja-fondo", caja.fondo) : `<div class="sobre-atras"></div>`}
-        <div class="carta"><small>De ${esc(de)} · ${esc(fecha)}</small>${texto ? `<p>${esc(texto)}</p>` : ""}${foto ? `<img src="${esc(foto)}" alt="">` : ""}<span class="firma">💋💋</span></div>
+        <div class="carta"><small>De ${esc(de)} · ${esc(fecha)}</small>${texto ? `<p>${esc(texto)}</p>` : ""}${foto ? `<img src="${esc(foto)}" alt="">` : ""}${dibujo ? `<img class="c-dibujo" src="${esc(dibujo)}" alt="">` : ""}<span class="firma">💋💋</span></div>
         ${caja ? pieza("caja-frente", caja.frente) + pieza("caja-tapa", caja.tapa) : `<svg class="sobre-frente" viewBox="0 0 300 200" preserveAspectRatio="none"><path d="M2 2 L150 112 L298 2 L298 198 L2 198 Z" fill="#f7e3c7" stroke="#141414" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><path d="M4 196 L128 100 M296 196 L172 100" stroke="rgba(20,20,20,.25)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
         <svg class="solapa" viewBox="0 0 300 130" preserveAspectRatio="none"><path d="M2 2 L150 128 L298 2 Z" fill="#ecc99e" stroke="#141414" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
         <div class="sello">🌹</div>`}

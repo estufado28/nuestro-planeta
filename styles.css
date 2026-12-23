@@ -910,3 +910,13 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 .rg-titulo,.rg-escena,.rg-ayuda,.rg-final,.rg-mini{position:relative;z-index:1}
 .rg-estrellas{z-index:0}
 .rg-escena{width:min(84vw,340px,48vh)}
+.rg-flor{transform-box:view-box;transform-origin:0 0;transform:scale(var(--crece,.7));transition:transform .7s cubic-bezier(.2,1.3,.4,1)}
+.florecida .rg-flor{transform:scale(1);animation:rgAlegria 1.1s .5s ease-in-out}
+@keyframes rgAlegria{0%,100%{transform:scale(1) rotate(0)}20%{transform:scale(1.05) rotate(-5deg)}45%{transform:scale(1.03) rotate(5deg)}70%{transform:scale(1.04) rotate(-3deg)}}
+.rg-espia,.rg-mira{opacity:0;transition:opacity .3s}
+.regalo[data-cara=espia]:not(.florecida) .rg-espia,.regalo[data-cara=mira]:not(.florecida) .rg-mira{opacity:1}
+.regalo:is([data-cara=espia],[data-cara=mira]) .rg-duerme{opacity:0;transition-delay:0s}
+.regalo[data-cara=espia] .rg-centro{transform:scale(.78)}.regalo[data-cara=mira] .rg-centro{transform:scale(.92)}
+.regalo.florecida .rg-centro{transform:scale(1.12)}
+.carta img.c-dibujo{display:block;width:150px;aspect-ratio:480/440;object-fit:cover;object-position:top;border:0;border-radius:0;margin:8px auto 0}
+.carta img.c-dibujo+.firma{margin-top:-20px}
