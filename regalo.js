@@ -111,6 +111,7 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
     <div class="rg-final" hidden>
       <button class="boton rg-carta">🎁 Queda un regalo más</button>
       <button class="g-link rg-releer">📖 Volver a leer los 24 pétalos</button>
+      <button class="g-link rg-denuevo">🔁 Vivirlo de nuevo desde la caja</button>
     </div>
     <button class="rg-intro" aria-label="Abrir el regalo">
       <span class="rg-de">${ctx.esc(ctx.nombreDe(regalo.de))} te dejó un regalo</span>
@@ -186,6 +187,12 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
   el.querySelector(".rg-releer").onclick = () => {
     const h = ctx.hoja(`<h3>🌹 Tus 24 pétalos</h3><ol class="rg-lista">${razones.map((r) => `<li>${ctx.esc(r)}</li>`).join("")}</ol>`);
     h.querySelector(".hoja-cont")?.classList.add("rg-hoja");
+  };
+  // vuelve a cerrar los pétalos y arranca otra vez desde la caja
+  el.querySelector(".rg-denuevo").onclick = () => {
+    if (!vistaPrevia) guardar(regalo.id, 0);
+    el.remove();
+    abrirRegalo(ctx, regalo, { vistaPrevia });
   };
   el.querySelector(".rg-x").onclick = () => el.remove();
   return el;
