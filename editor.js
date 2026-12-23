@@ -14,7 +14,7 @@ const FILTROS = [
 ];
 const PROPORCIONES = [{ n: "Libre", r: 0 }, { n: "1:1", r: 1 }, { n: "4:5", r: 4 / 5 }, { n: "9:16", r: 9 / 16 }, { n: "16:9", r: 16 / 9 }];
 const EMOJIS = ["❤️", "🥰", "😘", "😍", "🫶", "😂", "🥺", "😎", "🌹", "🐼", "✨", "⭐", "🔥", "🎉", "🍕", "🍫", "🎲", "🎮", "👑", "💋"];
-const FUENTE = `"Gaegu","Comic Sans MS","Chalkboard SE",cursive`;
+const FUENTE = `"Gaegu ABC","Mali","Comic Sans MS","Chalkboard SE",cursive`;
 const BASE_TXT = 0.08, BASE_IMG = 0.32, BASE_EMO = 0.13;
 const cargarImg = (src) => new Promise((ok, mal) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = mal; i.src = src; });
 
@@ -381,7 +381,7 @@ export async function abrirEditor(file, { h, esc, paquetes, paquete }) {
       x.drawImage(rc, rec.x * rc.width, rec.y * rc.height, pw, ph, 0, 0, OW, OH);
       x.filter = "none";
       trazos.forEach((t) => dibujarTrazo(x, t, OW, OH));
-      try { await document.fonts.load(`700 40px Gaegu`); } catch (_) {}
+      try { await Promise.all([document.fonts.load(`700 40px "Gaegu ABC"`), document.fonts.load(`700 40px Mali`, "ñá")]); } catch (_) {}
       const capas = [];
       for (const it of items) {
         if (it.tipo === "gif") { capas.push({ src: it.src, x: +it.x.toFixed(4), y: +it.y.toFixed(4), w: +(BASE_IMG * it.escala).toFixed(4), r: Math.round(it.r) }); continue; }

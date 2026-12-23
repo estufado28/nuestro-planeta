@@ -56,13 +56,25 @@ export async function regaloQueArme(ctx) {
   return data?.[0] || null;
 }
 
-function petalo(i, total) {
-  // 3 anillos de 8: afuera los más grandes
-  const anillo = Math.floor(i / 8), k = i % 8;
-  const ang = k * 45 + anillo * 22.5;
-  const R = [70, 50, 30][anillo], L = [64, 52, 40][anillo], A = [44, 36, 28][anillo];
-  const tonos = [["#ff6f8f", "#e8335d"], ["#ff5c84", "#d81f4e"], ["#f24876", "#bd1443"]][anillo];
-  return { i, ang, R, L, A, tonos, anillo };
+// Rosa vista de frente: 4 capas de pétalos anchos que se pisan entre sí, de afuera hacia el centro (8 + 7 + 5 + 4 = 24)
+const CAPAS = [
+  { n: 8, L: 104, A: 92, giro: 0, claro: "#f8425f", oscuro: "#a80f33" },
+  { n: 7, L: 82, A: 78, giro: 20, claro: "#ff4b68", oscuro: "#b01238" },
+  { n: 5, L: 62, A: 80, giro: 8, claro: "#ff5a76", oscuro: "#bb1a40" },
+  { n: 4, L: 43, A: 66, giro: 40, claro: "#ff6e88", oscuro: "#cb2a50" },
+];
+function petalo(i) {
+  let capa = 0, k = i;
+  while (k >= CAPAS[capa].n) k -= CAPAS[capa++].n;
+  const c = CAPAS[capa];
+  return { i, k, capa, L: c.L, A: c.A, ang: k * (360 / c.n) + c.giro };
+}
+function dibujoPetalo({ L, A, capa }) {
+  const p = (x, y) => `${(x * A).toFixed(1)} ${(-y * L).toFixed(1)}`;
+  const borde = `M0 0 C ${p(-.24, .18)} ${p(-.6, .5)} ${p(-.52, .8)} C ${p(-.46, 1.0)} ${p(-.2, 1.05)} ${p(0, .96)} C ${p(.2, 1.05)} ${p(.46, 1.0)} ${p(.52, .8)} C ${p(.6, .5)} ${p(.24, .18)} 0 0Z`;
+  // el labio del pétalo, más claro, le da el doblez de una rosa
+  const labio = `M${p(-.45, .78)} C ${p(-.4, .94)} ${p(-.18, .97)} ${p(0, .88)} C ${p(.18, .97)} ${p(.4, .94)} ${p(.45, .78)} C ${p(.3, .87)} ${p(.14, .86)} ${p(0, .79)} C ${p(-.14, .86)} ${p(-.3, .87)} ${p(-.45, .78)}Z`;
+  return `<path d="${borde}" fill="url(#rpg${capa})" stroke="#141414" stroke-width="2.6" stroke-linejoin="round"/><path d="${labio}" fill="#ff9db0" opacity=".55"/>`;
 }
 
 export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
@@ -71,24 +83,25 @@ export function abrirRegalo(ctx, regalo, { vistaPrevia = false } = {}) {
   const total = razones.length || 24;
   let abiertos = vistaPrevia ? 0 : Math.min(progreso(regalo.id), total);
 
-  const pets = Array.from({ length: total }, (_, i) => petalo(i, total));
-  const petSVG = pets.map((p) => `<g class="rg-pet ${p.i < abiertos ? "abierto" : ""}" data-i="${p.i}" style="--ang:${p.ang}deg;--R:${p.R}px;--d:${(p.i % 8) * 40}ms">
-      <path d="M0 0 C ${-p.A / 2} ${-p.L * .35} ${-p.A / 2} ${-p.L * .85} 0 ${-p.L} C ${p.A / 2} ${-p.L * .85} ${p.A / 2} ${-p.L * .35} 0 0Z" fill="url(#rpg${p.anillo})" stroke="#141414" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M0 ${-p.L * .2} C ${-p.A / 6} ${-p.L * .45} ${-p.A / 6} ${-p.L * .7} 0 ${-p.L * .82}" stroke="rgba(255,255,255,.45)" stroke-width="2" fill="none" stroke-linecap="round"/></g>`).reverse().join("");
+  const pets = Array.from({ length: total }, (_, i) => petalo(i));
+  const petSVG = pets.map((p) => `<g class="rg-pet ${p.i < abiertos ? "abierto" : ""}" data-i="${p.i}" style="--ang:${p.ang}deg;--d:${p.k * 40}ms">${dibujoPetalo(p)}</g>`).join("");
 
   const el = ctx.h(`<div class="regalo">
+    <div class="rg-estrellas">${Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 61.8 + 7) % 100}%;top:${(i * 37.3 + 5) % 88}%;--t:${(i % 5) * .7}s;--g:${2 + (i % 3)}px"></i>`).join("")}</div>
     <button class="rg-x" aria-label="Cerrar">✕</button>
     ${c.youtube ? `<div class="rg-mini"><iframe src="https://www.youtube.com/embed/${encodeURIComponent(c.youtube)}?enablejsapi=1&playsinline=1&rel=0&controls=0&loop=1&playlist=${encodeURIComponent(c.youtube)}&origin=${encodeURIComponent(location.origin)}" title="Tu canción" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><span>🎵 ${ctx.esc(c.tema || "Tu canción")}</span><button class="rg-pausa">▶</button></div>` : ""}
     <div class="rg-titulo"><small>23 de diciembre</small><h2>Feliz cumpleaños, mi rosa</h2></div>
     <div class="rg-escena">
       <svg class="rg-rosa" viewBox="-110 -110 220 260" aria-label="Rosa de 24 pétalos">
-        <defs>${[0, 1, 2].map((a) => `<linearGradient id="rpg${a}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${pets.find((p) => p.anillo === a)?.tonos[1] || "#d81f4e"}"/><stop offset="1" stop-color="${pets.find((p) => p.anillo === a)?.tonos[0] || "#ff5c84"}"/></linearGradient>`).join("")}</defs>
-        <path class="rg-tallo" d="M0 30 C -6 70 6 100 0 148" stroke="#3fb34f" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <path d="M0 92 C -22 76 -40 86 -34 98 C -20 102 -8 98 0 92z" fill="#3fb34f" stroke="#141414" stroke-width="2"/>
-        <path d="M0 112 C 22 96 40 106 34 118 C 20 122 8 118 0 112z" fill="#5ccc63" stroke="#141414" stroke-width="2"/>
+        <defs>${CAPAS.map((k, n) => `<linearGradient id="rpg${n}" x1="0" y1="1" x2="0" y2="0"><stop offset=".25" stop-color="${k.oscuro}"/><stop offset="1" stop-color="${k.claro}"/></linearGradient>`).join("")}</defs>
+        <path class="rg-tallo" d="M0 30 C -6 70 6 108 0 148" stroke="#141414" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M0 30 C -6 70 6 108 0 148" stroke="#4fbf57" stroke-width="7.5" fill="none" stroke-linecap="round"/>
+        <g stroke="#141414" stroke-width="2.6" stroke-linejoin="round"><path d="M-1 128 C -20 100 -50 104 -60 118 C -44 136 -18 138 -1 128Z" fill="#4fbf57"/><path d="M1 136 C 20 108 50 110 60 124 C 44 143 18 146 1 136Z" fill="#6bd06f"/></g>
+        <path d="M-8 125 C -24 116 -38 114 -50 118 M8 133 C 24 123 38 120 50 124" stroke="rgba(20,60,25,.55)" stroke-width="2" fill="none" stroke-linecap="round"/>
         <g class="rg-petalos">${petSVG}</g>
-        <circle class="rg-centro" r="17" fill="#c2123f" stroke="#141414" stroke-width="2.4"/>
-        <path class="rg-espiral" d="M-6 -2 C -6 -10 8 -10 8 0 C 8 8 -4 10 -8 4" stroke="#7a0a26" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <g class="rg-centro"><circle r="25" fill="#ff8aa2" stroke="#141414" stroke-width="2.6"/><path d="M-20 -8 C -16 -22 12 -26 20 -9 C 8 -17 -8 -17 -20 -8Z" fill="#ffc2cf" opacity=".7"/>
+          <g fill="#ff4f74" opacity=".6"><ellipse cx="-14" cy="6" rx="4.6" ry="3"/><ellipse cx="14" cy="6" rx="4.6" ry="3"/></g>
+          <g class="rg-duerme" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round"><path d="M-13 -1 Q -9 3 -5 -1 M5 -1 Q 9 3 13 -1 M-2 8 Q 0 9.5 2 8"/></g>
+          <g class="rg-rie" fill="none" stroke="#141414" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M-13 1 Q -9 -5 -5 1 M5 1 Q 9 -5 13 1"/><path d="M-5 5 Q 0 14 5 5Z" fill="#a3122f"/></g></g>
       </svg>
     </div>
     <p class="rg-ayuda"></p>
