@@ -735,7 +735,7 @@ body[data-cielo=noche] .tira .pregunta{background:#3a3350;color:var(--texto)}
 @keyframes latirSuave{50%{scale:1.06}}
 .cap-tarjeta.nueva-cap .cap-sobre{animation:capLatir 1.6s ease-in-out infinite}
 .cap-otra{margin:4px 0 0;color:inherit;opacity:.85}
-.sobre-capa{position:fixed;inset:0;z-index:90;background:rgba(15,12,30,0);display:flex;align-items:center;justify-content:center;transition:background .4s ease;perspective:900px}
+.sobre-capa{position:fixed;inset:0;z-index:98;background:rgba(15,12,30,0);display:flex;align-items:center;justify-content:center;transition:background .4s ease;perspective:900px}
 .sobre-capa.entra,.sobre-capa.abierto{background:rgba(15,12,30,.72)}
 .sobre-capa.cierra{opacity:0;transition:opacity .25s}
 .sobre-escena{width:min(86vw,360px);transform:translateY(110vh);transition:transform .6s var(--hoja-ease)}
@@ -755,7 +755,7 @@ body[data-cielo=noche] .tira .pregunta{background:#3a3350;color:var(--texto)}
 .carta .firma{display:block;text-align:right;margin-top:6px}
 .sobre-capa.abierto .carta{transform:translateY(-14%)}
 .sobre-capa.leido .carta{transform:translateY(-82%) rotate(-1.5deg);z-index:6;overflow-y:auto;box-shadow:0 10px 0 -3px rgba(0,0,0,.25);height:min(120%,60vh)}
-.sobre-x{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:91;width:44px;height:44px;border-radius:50%;border:2.5px solid #141414;background:#FFFDF7;font-size:1.1rem}
+.sobre-x{position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;z-index:99;width:44px;height:44px;border-radius:50%;border:2.5px solid #141414;background:#FFFDF7;font-size:1.1rem}
 .sobre-ayuda{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#fff;opacity:.7;font-size:.85rem;margin:0}
 
 /* Pregunta del día */
@@ -826,3 +826,32 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 .visor .v-nitido{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1;opacity:0;transition:opacity .12s}
 .visor.con-zoom .v-info,.visor.con-zoom .v-ant,.visor.con-zoom .v-sig{opacity:0;pointer-events:none}
 .visor .v-info{transition:opacity .2s}
+
+/* ===== Regalo: rosa de 24 pétalos ===== */
+.regalo{position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(18px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));background:radial-gradient(120% 80% at 50% 10%,#3a2156,#120d25 70%);color:#fff7ea;overflow-y:auto;animation:fundido .6s ease-out}
+.regalo.saliendo{animation:fundidoSale .2s ease-in both}
+.rg-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:#fff;font-size:1.1rem}
+.rg-titulo{text-align:center;margin-top:10px}
+.rg-titulo small{opacity:.7;letter-spacing:1px;text-transform:uppercase;font-size:.75rem}
+.rg-titulo h2{font-family:"Gaegu",cursive;font-size:2.3rem;margin:2px 0 0;line-height:1;clip-path:inset(0 100% 0 0);animation:escribir 1.2s .4s steps(24,end) forwards;color:#ffd6e1}
+.rg-escena{position:relative;width:min(84vw,340px);margin-top:8px}
+.rg-rosa{width:100%;display:block;cursor:pointer;overflow:visible;filter:drop-shadow(0 10px 22px rgba(255,61,94,.25))}
+.rg-pet{transform-box:view-box;transform-origin:0 0;transform:rotate(var(--ang)) translateY(calc(var(--R) * -.22)) scale(.42);filter:brightness(.72) saturate(.9);transition:transform .75s cubic-bezier(.2,1.4,.4,1),filter .6s ease}
+.rg-pet.abierto{transform:rotate(var(--ang)) translateY(calc(var(--R) * -.62)) scale(1);filter:none}
+.regalo.florecida .rg-pet{transition-delay:var(--d)}
+.regalo.florecida .rg-rosa{animation:rosaLatido 2.6s ease-in-out infinite;filter:drop-shadow(0 0 28px rgba(255,120,160,.6))}
+@keyframes rosaLatido{50%{scale:1.04}}
+.rg-tallo{opacity:.95}
+.rg-ayuda{min-height:1.4em;margin:6px 0 0;font-family:"Gaegu",cursive;font-size:1.35rem;text-align:center;opacity:.9}
+.rg-tarjeta{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(90vw,380px);background:#FFFDF7;background-image:linear-gradient(transparent 27px,rgba(80,120,200,.18) 28px);background-size:100% 28px;color:#141414;border:3px solid #141414;border-radius:16px;padding:14px 18px 16px;box-shadow:0 12px 0 -4px rgba(0,0,0,.35);z-index:2}
+.rg-tarjeta.entra{animation:tarjetaSube .5s cubic-bezier(.16,1.3,.3,1) both}
+@keyframes tarjetaSube{from{opacity:0;transform:translate(-50%,40px) rotate(-3deg)}}
+.rg-num{display:block;color:#e8335d;font-weight:800;letter-spacing:.5px}
+.rg-texto{font-family:"Gaegu",cursive;font-size:1.7rem;line-height:28px;margin:6px 0 12px;white-space:pre-wrap}
+.rg-seguir{border:2.5px solid #141414;border-radius:999px;background:#FFD23F;font-weight:800;padding:8px 18px;float:right}
+.rg-final{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px;width:min(90vw,380px);animation:pantallaEntra .6s .4s var(--papel-ease) both}
+.rg-final .boton{width:100%;font-size:1.15rem;background:#FF3D5E;color:#fff}
+.rg-final .g-link{color:#ffd6e1}
+.rg-musica{width:100%}.rg-musica iframe{width:100%;border:0;border-radius:12px}
+.rg-lista{padding-left:1.6em;margin:0}
+.rg-lista li{font-family:"Gaegu",cursive;font-size:1.3rem;margin:6px 0;padding-bottom:6px;border-bottom:1.5px dashed var(--linea)}

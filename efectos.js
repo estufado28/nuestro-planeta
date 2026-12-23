@@ -99,6 +99,9 @@ export function planetaSVG(r, grande = false) {
   if (tiene("tablero")) s += `<g class="hab" data-h="tablero">${img("tablero", 56, 146, 26, 24)}</g>`;
   if (tiene("dados")) s += `<g class="hab" data-h="dados">${img("dados", 86, 156, 24, 26)}</g>`;
   if (tiene("pizza")) s += `<g class="hab" data-h="pizza">${img("pizza", 116, 148, 26, 26)}</g>`;
+  // regalo de cumpleaños: la tortita de los 24 de Gianna queda para siempre
+  const hoyAR = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  if (hoyAR >= "2026-12-23") s += `<g class="hab" data-h="torta">${img("torta", 93, 110, 30, 31)}</g>`;
   // la rosa: capullo, medio abierta o en plena flor según la racha
   const etapa = petalos === 0 ? 0 : petalos <= 6 ? 1 : 2;
   s += `<g class="rosa-pl">${img(`rosa-${etapa}`, 70, 34, 60, 60)}</g>`;

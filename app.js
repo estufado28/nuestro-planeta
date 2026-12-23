@@ -9,6 +9,7 @@ import { efectoPorTexto, lluvia, latidoGrande, splash, planetaSVG, petalosDe, ef
 import { JUEGOS, crearPartida, abrirJuego, tarjetaHTML, nombreJuego } from "./juegos.js";
 import * as G from "./gadgets.js";
 import { activarZoom } from "./zoom.js";
+import * as RG from "./regalo.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
@@ -218,6 +219,7 @@ async function pantallaChat() {
   $("#pregunta").onclick = abrirPregunta;
   MV.observarReacciones($("#lista"));
   pintarPregunta();
+  revisarRegalo(true);
   if (/^cumple/.test(tema) && !sessionStorage.getItem("np-petalos")) { sessionStorage.setItem("np-petalos", "1"); setTimeout(() => MV.chispas(innerWidth / 2, innerHeight / 3, "petalos"), 2300); }
   $("#av").onclick = () => verFotoPerfil(otro);
   pintarAvatar();
@@ -1025,6 +1027,21 @@ function mandarZumbido() {
   if (!otroOnline) sb.functions.invoke("notificar", { body: { aviso: `te mandó un ${tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`, fuerte: true } }).catch(() => {});
 }
 
+// ================= Regalo de cumpleaños =================
+let regaloMio = null, regaloArmado = null, buscandoRegalo = 0;
+async function revisarRegalo(abrirSiNuevo) {
+  try {
+    regaloMio = await RG.buscarRegalo(ctxG());
+    if (yo.usuario === "nico") regaloArmado = await RG.regaloQueArme(ctxG());
+  } catch (_) { return; }
+  if (regaloMio && !regaloMio.visto && abrirSiNuevo && !document.querySelector(".regalo")) {
+    // esperar a que termine la entrada con la rosa
+    setTimeout(() => { if (!document.querySelector(".regalo")) RG.abrirRegalo(ctxG(), regaloMio); }, document.getElementById("splash") ? 2400 : 400);
+  }
+}
+// si la app está abierta a la medianoche, el regalo aparece solo
+setInterval(() => { if ($("#lista") && (!regaloMio || !regaloMio.visto) && yo?.usuario !== "nico") revisarRegalo(true); }, 30000);
+
 // ================= Cielo, pregunta del día y animaciones =================
 let hojaPreguntaAbierta = null;
 function ctxCielo() {
@@ -1479,6 +1496,8 @@ function hojaMenu() {
   const el = hoja(`<h3>Menú</h3><div class="opciones">
     <button data-a="foto">📷 Cambiar mi foto de perfil</button>
     <button data-a="logros">🏆 Logros y rachas</button>
+    ${regaloMio ? `<button data-a="regalo">🎁 Tu regalo de cumpleaños</button>` : ""}
+    ${regaloArmado ? `<button data-a="regalo-previa">🎁 Vista previa del regalo de ${esc(NOMBRE[otro?.usuario] || "Gianna")}</button>` : ""}
     <button data-a="cielo">🌌 Nuestro cielo</button>
     <button data-a="pregunta">💭 Pregunta del día</button>
     <button data-a="destacados">⭐ Mensajes destacados</button>
@@ -1502,6 +1521,8 @@ function hojaMenu() {
     if (a === "destacados") G.pantallaDestacados(ctxG());
     if (a === "listas") G.abrirListas(ctxG());
     if (a === "cielo") CI.pantallaCielo(ctxCielo());
+    if (a === "regalo" && regaloMio) RG.abrirRegalo(ctxG(), regaloMio);
+    if (a === "regalo-previa" && regaloArmado) RG.abrirRegalo(ctxG(), regaloArmado, { vistaPrevia: true });
     if (a === "pregunta") abrirPregunta();
     if (a === "movimiento") hojaMovimiento();
     if (a === "manual") pantallaManual();
