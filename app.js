@@ -769,7 +769,9 @@ const paquetes = {};
 let indicePaquetes = null;
 function listaPaquetes() {
   if (!indicePaquetes) indicePaquetes = fetch("stickers/paquetes.json").then((r) => r.json()).catch(() => [{ id: "garabato", n: "Clásicos" }]);
-  return indicePaquetes;
+  // los packs sorpresa aparecen recién desde su fecha (hora argentina)
+  const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  return indicePaquetes.then((l) => l.filter((p) => !p.desde || hoy >= p.desde || yo?.usuario === "nico"));
 }
 async function paquete(nombre) {
   if (!paquetes[nombre]) paquetes[nombre] = fetch(`stickers/${nombre}/paquete.json`).then((r) => r.json()).catch(() => []);
