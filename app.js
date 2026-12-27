@@ -10,6 +10,7 @@ import { JUEGOS, crearPartida, abrirJuego, tarjetaHTML, nombreJuego } from "./ju
 import * as G from "./gadgets.js";
 import { activarZoom } from "./zoom.js";
 import * as RG from "./regalo.js";
+import * as EN from "./enlaces.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
@@ -307,7 +308,10 @@ function agregarAlFinal(m) {
 }
 function refrescarNodo(id) {
   const viejo = document.querySelector(`.fila[data-id="${id}"]`), m = msgs.get(id);
-  if (viejo && m) viejo.replaceWith(nodoMensaje(m));
+  if (!viejo || !m) return;
+  const n = nodoMensaje(m), video = viejo.querySelector(".ln-video");
+  if (video && n.querySelector(".ln-tapa,.ln-video")) { viejo.querySelector(".pie")?.replaceWith(n.querySelector(".pie")); const a = viejo.querySelector(".reacciones"), c = n.querySelector(".reacciones"); a?.remove(); if (c) viejo.append(c); return; }
+  viejo.replaceWith(n);
 }
 
 // A Gianna le gustan las cosas de a pares: un emoji solo se manda de a dos (un beso = dos besos)
@@ -336,7 +340,9 @@ function nodoMensaje(m) {
     }
     if (m.tipo === "texto") {
       if (soloEmoji(m.texto) && !m.responde_a) clases += " solo-emoji";
-      cont += `<span class="txt">${esc(m.texto)}</span>`;
+      const t = EN.textoConEnlaces(m, esc), tarjeta = EN.tarjetaEnlaceHTML(m, esc, false);
+      if (tarjeta) clases += " es-enlace";
+      cont += (t ? `<span class="txt">${t}</span>` : "") + tarjeta;
     } else if (m.tipo === "musica" && m.meta?.spotify) {
       clases += " es-musica";
       cont += tarjetaMusicaHTML(m.meta.spotify, esc);
@@ -389,6 +395,7 @@ function nodoMensaje(m) {
     if (x.tagName === "VIDEO") x.classList.remove("cargando");
   });
   b.querySelectorAll("img.cap-foto").forEach((img) => img.onclick = (e) => { e.stopPropagation(); verMedia(img.src, "foto"); });
+  if (m.tipo === "texto" && !m.borrado) EN.activarEnlace(b, m, { sb, guardar: (id, vista) => { const x = msgs.get(id); if (x) { const f = cercaDelFondo(); x.meta = { ...(x.meta || {}), vista }; refrescarNodo(id); if (f) abajo(true); } } });
   if (m.tipo === "encuesta" && !m.borrado) G.activarEncuesta(b, m, ctxG());
   if (m.tipo === "capsula" && !m.borrado) G.activarCapsula(b, m, ctxG());
   b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas, m.meta?.hd));
@@ -415,7 +422,7 @@ function urlFirmada(path) {
 function gestos(b, m) {
   let t = null, x0 = 0, y0 = 0, dx = 0, activo = false, ultimoToque = 0;
   b.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button,video")) return;
+    if (e.target.closest("button,video,iframe")) return;
     x0 = e.clientX; y0 = e.clientY; dx = 0; activo = true;
     t = setTimeout(() => { activo = false; vibrar(20); menuMensaje(m); }, 480);
   });
@@ -434,7 +441,7 @@ function gestos(b, m) {
   };
   b.addEventListener("pointerup", (e) => {
     fin();
-    if (Math.abs(dx) < 8 && !e.target.closest("button,video,img.media")) {
+    if (Math.abs(dx) < 8 && !e.target.closest("button,video,img.media,a,.ln-tapa")) {
       const ahora = Date.now();
       if (ahora - ultimoToque < 300) { reaccionar(m, "❤️❤️"); ultimoToque = 0; } else ultimoToque = ahora;
     }
