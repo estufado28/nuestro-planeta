@@ -1332,7 +1332,7 @@ function pantallaManual() {
     <h4>🖼️ Galería</h4>
     <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
     <h4>🤗 Abrazos y vales</h4>
-    <p><b>➕ → Abrazo</b>: pedís uno sin explicar nada, o mandás uno. <b>➕ → Vales</b>: regalan mimos para usar cuando quieran, sin vencimiento.</p>
+    <p><b>Mimos</b>: mantené apretada la boquita (o ➕ → Mimos) y elegí dos besos, un latido, un abrazo o un ${yo.usuario === "nico" ? "pisotón" : "sacudón"}. El abrazo también se puede pedir, sin explicar nada. Un toque corto en la boquita manda los dos besos directo. <b>➕ → Vales</b>: regalan mimos para usar cuando quieran, sin vencimiento.</p>
     <h4>🔎 Buscar</h4>
     <p><b>➕ → Buscar</b> encuentra cualquier mensaje. Tocalo para ver qué se decían en ese momento.</p>
     <h4>📺 El tele</h4>
@@ -1340,41 +1340,41 @@ function pantallaManual() {
     <h4>🔗 Enlaces</h4>
     <p>Pegá un TikTok, un YouTube o cualquier página: aparece con vista previa y se puede ver ahí mismo o abrir en su app.</p>
     <h4>🎮 Juegos</h4>
-    <p>Tocá <b>➕</b> → <b>Jugar a algo</b>: <b>Ta-te-ti</b>, <b>4 en línea</b>, <b>Ahorcado</b> (si se equivoca, la rosa pierde pétalos), <b>Memotest</b> con stickers de Panda y Rosa, <b>Tutti frutti</b> (el primero que termina dice ¡Basta! y el otro tiene 60 segundos) y <b>Preguntas</b> para conocerse, que se revelan cuando responden los dos. Cada partida queda como tarjeta en el chat; se puede jugar aunque el otro conteste horas después. Al terminar aparece <b>Revancha</b>.</p>
+    <p>Tocá <b>➕ → Juegos</b>: <b>Ta-te-ti</b>, <b>4 en línea</b>, <b>Ahorcado</b> (si se equivoca, la rosa pierde pétalos), <b>Memotest</b> con stickers de Panda y Rosa, <b>Tutti frutti</b> (el primero que termina dice ¡Basta! y el otro tiene 60 segundos) y <b>Preguntas</b> para conocerse, que se revelan cuando responden los dos. Cada partida queda como tarjeta en el chat; se puede jugar aunque el otro conteste horas después. Al terminar aparece <b>Revancha</b>.</p>
     <h4>🎵 Música</h4>
     <p><b>➕ → Música</b> o escribí <b>/musica</b> y el nombre del tema (por ejemplo <b>/musica la bachata manuel turizo</b>) y se comparte directo. Cada canción llega como tarjeta: <b>▶ Escuchar</b> la reproduce ahí (completa si tenés la sesión de Spotify abierta en Chrome; si no, un pedacito), <b>🎧 Juntos</b> le propone al otro escucharla: si acepta, cuenta 3, 2, 1 y arranca en el Spotify de los dos a la vez, y <b>➕ Lista</b> la guarda en <b>Nuestra lista</b>.</p>
     <h4>💭 Pregunta del día</h4>
-    <p>Arriba del chat, en la tira, aparece la <b>pregunta del día</b> (la misma para los dos). Cada uno responde cuando quiere, y la respuesta del otro se destapa recién cuando respondés vos. Cuando responden los dos, queda guardada como recuerdo y como estrella en el cielo. En la hoja de la pregunta está “Ver las de otros días”.</p>
+    <p>Arriba del chat aparece la <b>pregunta del día</b> (la misma para los dos). Cada uno responde cuando quiere, y la respuesta del otro se destapa recién cuando respondés vos. Cuando responden los dos, queda guardada como recuerdo y como estrella en el cielo. En la hoja de la pregunta está “Ver las de otros días”.</p>
     <h4>🌌 Nuestro cielo</h4>
     <p><b>Menú ⋮ → Nuestro cielo</b> (o desde Logros): una constelación donde cada estrella es un momento real: el primer mensaje, los días redondos juntos, las cápsulas abiertas, las encuestas en las que coincidieron, las canciones compartidas, las partidas terminadas, los mensajes destacados y las preguntas del día que respondieron los dos. Se unen en el orden en que pasaron; tocá una para ver qué fue.</p>
     <h4>🎬 Animaciones</h4>
-    <p>La tira de arriba junta el planeta, la cuenta regresiva, la pregunta del día y la fecha especial: se desliza de costado. Las hojas de abajo se cierran tocando afuera o <b>arrastrándolas hacia abajo</b>. Si una cápsula del tiempo ya se abrió, tocá <b>Abrir la carta</b> y se abre como un sobre de verdad.</p>
+    <p>Arriba, al lado del nombre, está el planeta con los días compartidos. Debajo aparecen avisos solo cuando hay algo: una cuenta regresiva cercana, la pregunta del día sin responder o una fecha especial (se va con un toque). Las hojas de abajo se cierran tocando afuera o <b>arrastrándolas hacia abajo</b>. Si una cápsula del tiempo ya se abrió, tocá <b>Abrir la carta</b> y se abre como un sobre de verdad.</p>
     <p><b>Menú ⋮ → Animaciones y efectos</b>: animaciones normales o reducidas (sin partículas ni movimientos), si el zumbido hace temblar la pantalla, y cada cuánto aparece la rosa al entrar.</p>
     <h4>🔍 Zoom en las fotos</h4>
     <p>Tocá una foto para verla grande. Pellizcá con dos dedos para acercar (hasta 10 veces), arrastrá con un dedo para moverte y tocá dos veces seguidas para acercar o volver. La foto se dibuja con la placa gráfica del celu, así que se ve nítida incluso mientras movés los dedos, y si soltás rápido sigue deslizándose un poquito. Las fotos nuevas se guardan también en alta calidad y esa versión se carga sola apenas empezás a acercar.</p>
     <h4>📊 Encuestas</h4>
-    <p><b>➕ → Encuesta de a dos</b>: escribís la pregunta y hasta 6 opciones. Cada uno toca la suya (se ve con 🌙 y 🌹). Si coinciden, ¡festejo!; si no, a definir con los dados. Tocando de nuevo tu opción, sacás el voto.</p>
+    <p><b>➕ → Encuesta</b>: escribís la pregunta y hasta 6 opciones. Cada uno toca la suya (se ve con 🌙 y 🌹). Si coinciden, ¡festejo!; si no, a definir con los dados. Tocando de nuevo tu opción, sacás el voto.</p>
     <h4>🖍️ Dibujitos</h4>
-    <p><b>➕ → Mandar un dibujito</b>: una hoja para dibujar con el dedo (7 colores, 3 grosores, goma 🧽, ↶ deshacer). Llega como un sticker dibujado a mano.</p>
+    <p><b>➕ → Dibujito</b>: una hoja para dibujar con el dedo (7 colores, 3 grosores, goma 🧽, ↶ deshacer). Llega como un sticker dibujado a mano.</p>
     <h4>💌 Cápsula del tiempo</h4>
-    <p><b>➕ → Cápsula del tiempo</b>: escribís algo (y si querés una foto) y elegís cuándo se abre: mañana, en una semana, un mes, seis meses, un año o la fecha y hora que quieras. Al otro le aparece cerrada con la cuenta de cuánto falta, y no la puede leer antes. Ese día se abre sola y les llega un aviso a los dos. Quien la escribió puede releerla tocando “Ver lo que escribiste”.</p>
+    <p><b>➕ → Cápsula</b>: escribís algo (y si querés una foto) y elegís cuándo se abre: mañana, en una semana, un mes, seis meses, un año o la fecha y hora que quieras. Al otro le aparece cerrada con la cuenta de cuánto falta, y no la puede leer antes. Ese día se abre sola y les llega un aviso a los dos. Quien la escribió puede releerla tocando “Ver lo que escribiste”.</p>
     <h4>⏳ Cuenta regresiva</h4>
-    <p><b>➕ → Cuenta regresiva</b>: cargan algo que esperan (nos vemos, un viaje, un aniversario) con su emoji y fecha. La más cercana aparece arriba del chat al lado del planeta; tocándola ves todas y las podés borrar.</p>
+    <p><b>➕ → Cuenta</b>: cargan algo que esperan (nos vemos, un viaje, un aniversario) con su emoji y fecha. Cuando falta un mes o menos aparece arriba del chat; tocándola ves todas y las podés borrar.</p>
     <h4>📝 Nuestras listas</h4>
-    <p><b>➕ → Nuestras listas</b> (o menú ⋮): Pelis y series, Comidas para probar, Juegos y Lugares para ir, y con ➕ arriba crean las que quieran. Tildan lo que ya hicieron (se guarda en “lo que ya hicimos”) y ✕ borra. Se actualiza en vivo en los dos celus.</p>
+    <p><b>➕ → Listas</b>: Pelis y series, Comidas para probar, Juegos y Lugares para ir, y con ➕ arriba crean las que quieran. Tildan lo que ya hicieron (se guarda en “lo que ya hicimos”) y ✕ borra. Se actualiza en vivo en los dos celus.</p>
     <h4>✏️ Editar y ⭐ destacar</h4>
     <p>Mantené apretado un mensaje tuyo de texto → <b>✏️ Editar</b>: se corrige para los dos y queda la marca “editado”.</p>
     <p>Cualquier mensaje → <b>⭐ Destacar</b>: le queda una estrellita y se guarda en <b>menú ⋮ → Mensajes destacados</b>, donde están todos juntos para releerlos. Tocando uno te lleva a ese mensaje.</p>
     <h4>📳 Zumbido</h4>
-    <p><b>➕</b> → Nico manda un <b>pisotón de panda</b> (la panda salta a la pantalla y pega dos pisotones) y Gianna un <b>sacudón de rosa</b> (dos sacudones y lluvia de pétalos). Si el otro no tiene la app abierta, le llega un aviso.</p>
+    <p><b>➕ → Mimos</b>: Nico manda un <b>pisotón de panda</b> (la panda salta a la pantalla y pega dos pisotones) y Gianna un <b>sacudón de rosa</b> (dos sacudones y lluvia de pétalos). Si el otro no tiene la app abierta, le llega un aviso.</p>
     <h4>🎲 Dados para decidir</h4>
-    <p><b>➕ → 🎲</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
+    <p><b>➕ → Juegos → Dados</b>: escribís para qué tiran (por ejemplo “quién elige la peli”) y salen dos dados para los dos. Si salen iguales son <b>dobles</b>; si la suma es par, <b>salió par</b>.</p>
     <p><b>📎</b> ahora abre un menú con galería y cámara.</p>
     <h4>💋 Besos y latidos</h4>
     <p><b>Tocar 💋</b>: manda dos besos.</p>
     <p><b>Mantener 💋</b>: manda un latido. Al otro le vibra el celu con dos latidos y le aparece un corazón grande (o un aviso si no tiene la app abierta).</p>
     <h4>✨ Stickers</h4>
-    <p><b>😊</b> abre los stickers: <b>Panda y Rosa</b> (con 4 paquetes: Clásicos, Comida, Juegos y Día a día), <b>Emojis</b> (salen dobles) y <b>Nuestros</b>, donde con ➕ hacen stickers con sus fotos. Mantené apretado uno de los suyos para sacarlo.</p>
+    <p><b>La carita de panda</b> abre los stickers: <b>Panda y Rosa</b> (con 4 paquetes: Clásicos, Comida, Juegos y Día a día), <b>Emojis</b> (salen dobles) y <b>Nuestros</b>, donde con ➕ hacen stickers con sus fotos. Mantené apretado uno de los suyos para sacarlo.</p>
     <h4>🌧️ Palabras mágicas</h4>
     <p>Algunas frases hacen llover cosas en la pantalla de los dos: <b>te amo / te quiero</b> → corazones · <b>buenas noches / a mimir</b> → estrellas · <b>te extraño</b> → pétalos · <b>feliz cumple / navidad / año</b> → confeti · <b>rosa / principito</b> → rosas · <b>panda</b> → pandas.</p>
     <h4>🪐 Nuestro planeta y logros</h4>
@@ -1390,7 +1390,7 @@ function pantallaManual() {
     <p>Algunos días, al abrir, aparece una tarjeta de <b>“un día como hoy”</b>: una foto o un mensaje de hace un mes, seis meses o un año.</p>
     <h4>⋮ Menú</h4>
     <p>Foto de perfil · Logros · ⭐ Destacados · 📝 Listas · Avisos (activar y probar) · Tema (automático o a mano) · Fondo · Cerrar sesión${yo.usuario === "nico" ? " · <b>Ver la bienvenida de Gianna</b> · <b>Fechas</b> (su cumple, cuando cargue el signo)" : ""}.</p>
-    <p>Arriba: 🖼️ galería de fotos · ✨ horóscopo de hoy de los dos · tocar la foto del otro la agranda.</p>
+    <p>Arriba está la galería de fotos. El horóscopo de los dos está en ➕. Tocar la foto del otro la agranda.</p>
     <h4>🔔 Si no llegan los avisos</h4>
     <p>Menú ⋮ → <b>Activar avisos</b> y aceptar el permiso; después <b>Probar un aviso</b> y minimizar la app. Si la app se ve vieja, cerrala del todo y volvé a abrirla.</p>
   </div></div>`);
