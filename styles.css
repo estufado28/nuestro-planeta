@@ -1062,3 +1062,91 @@ body[data-cielo=noche] .burbuja .cita b{color:#ffb3c6}
 @keyframes habSalta{0%,100%{transform:none}30%{transform:translateY(-9px) scale(1.08,.96)}60%{transform:scale(1.1,.88)}80%{transform:translateY(-3px)}}
 .hab-globo{background:var(--panel);border:2px solid var(--tinta);border-radius:18px;padding:9px 16px;max-width:320px;margin:2px auto 8px;text-align:center;animation:pantallaEntra .3s both}
 .hab-globo b{font-family:"Gaegu ABC","Mali",cursive;font-size:1.3rem}.hab-globo p{margin:2px 0 0;line-height:1.4}
+
+/* ================= Rediseño: menos ruido, íconos propios ================= */
+/* 1. Botones que se leen en todos los temas */
+:root{--boton:#D92347;--boton-txt:#fff}
+body[data-tema=navidad]{--boton:#CC2B38}
+body[data-tema=findeanio]{--boton:#FFC93C;--boton-txt:#141414}
+body[data-tema=reyes]{--boton:#7B3FBF}
+body[data-tema=sanvalentin]{--boton:#CF2466}
+body[data-tema=cumplenico]{--boton:#1F68D6}
+.boton:not(.sec),.teclado button:active,.tabs button.activo,.g-filtros button.activo,.g-tipos button.activo,.g-celda.elegida::after,.mu-mandar,.li-tabs i,.li-item.hecho .li-chk,.aviso-push button.si{background:var(--boton);color:var(--boton-txt)}
+.regalo .boton{background:#D92347;color:#fff}
+/* 2. Íconos */
+.ico{width:28px;height:28px;object-fit:contain;flex:none;display:block;-webkit-user-drag:none}
+.con-ico{display:flex;align-items:center;gap:9px}.boton.con-ico,.tl-acciones .con-ico,.ln-botones .con-ico{justify-content:center;display:flex}
+.hoja-cont h3 .ico,.hoja-cont h3.con-ico .ico{width:36px;height:36px}
+.boton .ico,.ln-botones .ico,.g-link .ico{width:24px;height:24px}
+.opciones button .ico{width:30px;height:30px}
+.manual h4 .ico{width:30px;height:30px}
+.cabecera .icono,.compositor .icono{width:42px;height:44px}
+.compositor .ico{width:30px;height:30px}
+.ico-mas{width:27px;height:27px;fill:none;stroke:var(--texto);stroke-width:3;stroke-linecap:round}
+.enviar{background:#FFD23F;color:#141414;transform:none;border-width:2px;width:50px;height:50px;border-radius:50%}.enviar:active{transform:scale(.92)}
+.enviar .ico{width:31px;height:31px}
+.jg-lista .ico{width:34px;height:34px}
+/* 3. Lo manuscrito y lo torcido, solo en títulos y stickers */
+.fila:nth-child(odd),.fila:nth-child(even),.cabecera,.tira .cuenta,.tira .pregunta,.tira .banner,.carta{transform:none}
+.dia,.tira .chip,.tira .banner{font-family:"Nunito",system-ui,sans-serif}
+.dia{font-size:.76rem;font-weight:700;border:0;background:color-mix(in srgb,var(--tinta) 9%,var(--papel));color:var(--suave);border-radius:999px;padding:4px 12px}
+.burbuja,.burbuja.de-gianna,.burbuja.de-nico{border-radius:19px;border-width:1.5px}
+.fila:not(.mia) .burbuja{border-bottom-left-radius:6px}.fila.mia .burbuja{border-bottom-right-radius:6px}
+.caja{border-radius:26px}
+/* 4. Una sola cabecera */
+.cabecera{margin:calc(6px + env(safe-area-inset-top)) 8px 4px;padding:5px 4px 5px 8px;border-width:2px;border-radius:24px;gap:8px}
+.quien b{font-size:1.5rem}
+.planeta-btn{display:flex;align-items:center;gap:3px;height:46px;padding:0 9px 0 4px;border-radius:999px;background:color-mix(in srgb,var(--resalta) 42%,var(--panel));color:var(--texto);flex:none}
+.planeta-btn:empty{visibility:hidden}
+.planeta-btn b{font-size:.92rem;font-weight:800}
+.pb-dibujo{position:relative;width:42px;height:46px;display:block}
+.pb-planeta{position:absolute;left:5px;bottom:-1px;width:32px;height:32px;object-fit:contain}
+.pb-rosa{position:absolute;left:8px;top:-3px;width:26px;height:26px;object-fit:contain;z-index:1}
+.planeta-btn.crece .pb-dibujo{animation:planetaPop .8s cubic-bezier(.2,1.4,.4,1)}
+.tira{padding:2px 10px 4px;gap:6px;-webkit-mask-image:none;mask-image:none}
+.tira:not(:has(>:not([hidden]))){display:none}
+.tira>*{animation:none}
+.tira .chip,.tira .banner,.tira .pregunta{font-size:.8rem;font-weight:700;border:0;border-radius:999px;padding:0 13px;min-height:32px;background:color-mix(in srgb,var(--tinta) 8%,var(--papel));color:var(--texto)}
+.tira .banner{background:color-mix(in srgb,var(--resalta) 60%,var(--papel));color:#141414}
+body[data-cielo=noche] .tira .banner{color:var(--texto);background:color-mix(in srgb,var(--resalta) 24%,var(--papel))}
+.tira .tele-chip{background:#D92347;color:#fff}
+/* 5. Menos ruido detrás del texto */
+#particulas{opacity:.4}
+body{--renglon:color-mix(in srgb,var(--linea) 42%,transparent);background-image:linear-gradient(transparent 31px,var(--renglon) 32px)}
+.pantalla{background-image:none}
+/* 6. Nada de cajas adentro de cajas */
+.burbuja.es-abrazo,.burbuja.es-vale{background:none!important;border:0;padding:0;min-width:0;color:var(--texto)}
+.va-msj{gap:4px}.va-msj>small{color:var(--suave);padding:0 6px}
+.va-msj>button{padding:0;border:0;background:none;min-height:0;border-radius:16px;width:min(70vw,270px);align-self:stretch;font-weight:400}
+.va-msj .va-vale{padding:9px 12px}.va-msj .va-emoji{font-size:1.9rem}
+.ab-tarjeta{gap:3px}.ab-dibujo{width:124px;height:100px}
+.ab-tarjeta button:not(.si){border:0;background:none;color:var(--suave);min-height:32px;text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.burbuja.es-enlace{padding:5px 5px 5px}.burbuja.es-enlace .txt{display:block;padding:4px 7px 2px}.burbuja.es-enlace .pie{padding-right:6px}.burbuja.es-enlace .cita{margin:2px 2px 6px}
+.ln-tarjeta{border:0;border-radius:14px}.ln-tapa,.ln-video{border-bottom:0}
+/* 7. El tele deja más lugar para charlar */
+.tele{padding:0 8px 2px}.tl-antenas{height:11px;gap:18px}.tl-antenas i{height:13px;width:2.5px}
+.tl-mueble{padding:6px 6px 5px;border-width:2px;border-radius:18px}.tl-pantalla{border-width:2px}
+.tl-barra{height:16px;margin:3px 0 1px}
+.tl-ctl{gap:4px}.tl-ctl button{position:relative;min-width:36px;height:36px;border-width:1.5px;padding:0 4px;display:grid;place-items:center;font-size:.8rem}
+.tl-ctl .ico{width:23px;height:23px}.tl-ctl i{position:absolute;right:-5px;top:-6px;min-width:18px;height:18px;border-radius:9px;background:#ffd23f;border:1.5px solid #141414;font-style:normal;font-size:.68rem;line-height:15px;text-align:center}
+.tl-tiempo{font-size:.7rem;letter-spacing:-.02em}
+.tl-pie{display:flex;align-items:center;gap:6px;padding:3px 4px 0}.tl-titulo{flex:1;margin:0}.tl-titulo b{font-size:.84rem}.tl-titulo small{font-size:.73rem}
+.tl-reac{margin:0;flex:none}.tl-reac button{width:34px;height:36px;font-size:1.2rem}
+.tl-vacia .ico{width:58px;height:58px}
+/* 8. El planeta, protagonista */
+.planeta-cont svg{width:min(88vw,360px);height:auto;max-height:46vh}
+.stats{grid-template-columns:1fr 1fr}.stats b{font-size:1.9rem;line-height:1.15}.stats small{font-size:.82rem}
+.hab-tit{font-family:"Gaegu ABC","Mali",cursive}
+/* mimos */
+.mimos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mimos button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px 12px;border-radius:20px;border:1.75px solid var(--tinta);background:var(--panel);color:var(--texto)}
+.mimos button:active{transform:scale(.95);background:color-mix(in srgb,var(--resalta) 50%,var(--panel))}
+.mimos .ico{width:74px;height:74px}.mi-abrazo{overflow:hidden}.mi-abrazo img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+/* menú en grilla, más liviano */
+.grilla-mas button{border:0;min-height:80px;background:color-mix(in srgb,var(--tinta) 5%,var(--papel));gap:5px}
+.grilla-mas .ico{width:40px;height:40px}
+
+.tira{justify-content:flex-start}
+.tira:has(.cuenta:not([hidden])):has(.pregunta:not([hidden])) .banner{display:none}
+.mi-abrazo{position:relative}.mimos .mi-abrazo img{position:absolute;left:50%;top:0;width:96px;height:96px;max-width:none;transform:translateX(-50%);object-fit:contain}
+body[data-cielo=noche] .planeta-btn{background:color-mix(in srgb,var(--resalta) 16%,var(--panel))}

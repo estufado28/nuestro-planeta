@@ -143,13 +143,13 @@ export function abrir() {
     <div class="tl-antenas" aria-hidden="true"><i></i><i></i></div>
     <div class="tl-mueble">
       <div class="tl-pantalla"><div class="tl-video"></div>
-        <button class="tl-vacia"><span>📺</span><b>¿Qué vemos?</b><small>Tocá para buscar en YouTube</small></button></div>
+        <button class="tl-vacia"><img class="ico" src="icons/ui/tele.webp" alt=""><b>¿Qué vemos?</b><small>Tocá para buscar en YouTube</small></button></div>
       <button class="tl-arrancar" hidden>▶ Tocá acá para arrancar</button>
       <input class="tl-barra" type="range" min="0" max="1000" value="0" aria-label="Avanzar o volver en el video">
       <div class="tl-ctl"><button data-c="play" aria-label="Pausar">⏸</button><button data-c="menos" aria-label="Volver 10 segundos">−10</button><button data-c="mas" aria-label="Adelantar 10 segundos">+10</button>
-        <span class="tl-tiempo">0:00</span><button data-c="grande" aria-label="Pantalla completa">⛶</button><button data-c="apagar" aria-label="Cerrar el tele">✕</button></div>
+        <span class="tl-tiempo">0:00</span><button data-c="buscar" aria-label="Buscar videos"><img class="ico" src="icons/ui/buscar.webp" alt=""></button><button data-c="lista" aria-label="Fila de videos">📃</button><button data-c="grande" aria-label="Pantalla completa">⛶</button><button data-c="apagar" aria-label="Cerrar el tele">✕</button></div>
     </div>
-    <div class="tl-pie"><p class="tl-titulo"></p><div class="tl-acciones"><button data-c="buscar">🔎 Buscar</button><button data-c="lista">📃 Fila</button><span class="tl-reac">${["💋", "😂", "😮", "😭"].map((e) => `<button data-r="${e}" aria-label="Reaccionar con ${e}">${e}</button>`).join("")}</span></div></div>
+    <div class="tl-pie"><p class="tl-titulo"></p><span class="tl-reac">${["💋", "😂", "😮", "😭"].map((e) => `<button data-r="${e}" aria-label="Reaccionar con ${e}">${e}</button>`).join("")}</span></div>
   </section>`);
   document.querySelector("#tira")?.after(el);
   document.body.classList.add("con-tele");
@@ -203,7 +203,7 @@ function pintar() {
   }
   q(".tl-titulo").innerHTML = v ? `<b>${ctx.esc(v.titulo)}</b><small>${otroMira ? `👀 ${ctx.esc(ctx.nombreOtro())} está mirando con vos` : `${ctx.esc(ctx.nombreOtro())} no está mirando todavía`}</small>` : "";
 }
-function pintarBarra() { const b = el?.querySelector('[data-c="lista"]'); if (b) { const n = videos.filter((x) => x.lista === "fila").length; b.textContent = n ? `📃 Fila (${n})` : "📃 Fila"; } }
+function pintarBarra() { const b = el?.querySelector('[data-c="lista"]'); if (b) { const n = videos.filter((x) => x.lista === "fila").length; b.innerHTML = `<img class="ico" src="icons/ui/listas.webp" alt="">${n ? `<i>${n}</i>` : ""}`; b.setAttribute("aria-label", `Fila de videos: ${n}`); } }
 export function reaccion(e) {
   const p = el?.querySelector(".tl-pantalla"); if (!p || !["💋", "😂", "😮", "😭"].includes(e)) return;
   for (let i = 0; i < 2; i++) { const s = document.createElement("i"); s.className = "tl-vuela"; s.textContent = e; s.style.left = `${12 + Math.random() * 70}%`; s.style.animationDelay = `${i * 140}ms`; p.append(s); setTimeout(() => s.remove(), 2600); }
@@ -219,7 +219,7 @@ export function presencia(hay) {
 function pintarChip() {
   const c = document.querySelector("#chip-tele"); if (!c) return;
   c.hidden = abierto() || !otroMira;
-  c.textContent = `📺 ${ctx.nombreOtro()} está en el tele · Sumarme`;
+  c.textContent = `${ctx.nombreOtro()} está en el tele · Sumarme`;
   c.onclick = abrir;
 }
 
@@ -252,7 +252,7 @@ export function hojaVideos(tab = "buscar") {
       return;
     }
     h._pintar = null;
-    const form = ctx.h(`<form class="tl-buscar"><input class="campo" type="search" enterkeyhint="search" placeholder="Buscar o pegar un enlace…" aria-label="Buscar en YouTube" maxlength="300"><button class="boton" aria-label="Buscar">🔎</button></form>`);
+    const form = ctx.h(`<form class="tl-buscar"><input class="campo" type="search" enterkeyhint="search" placeholder="Buscar o pegar un enlace…" aria-label="Buscar en YouTube" maxlength="300"><button class="boton" aria-label="Buscar"><img class="ico" src="icons/ui/buscar.webp" alt=""></button></form>`);
     const res = ctx.h(`<div></div>`), inp = form.querySelector("input");
     cuerpo.append(form, res);
     const listar = (vs) => { res.innerHTML = vs.length ? "" : `<p class="sub">No encontré nada 😕</p>`; vs.forEach((v) => res.append(item(v, "buscar"))); };

@@ -13,6 +13,7 @@ import * as RG from "./regalo.js";
 import * as EN from "./enlaces.js";
 import * as TL from "./tele.js";
 import * as NO from "./nosotros.js";
+import { ico, vestirSolo } from "./iconos.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
@@ -203,11 +204,11 @@ async function pantallaChat() {
     <header class="cabecera">
       <button class="avatar" id="av" aria-label="Ver foto">${AVATAR[otroU]}</button>
       <div class="quien"><b>${NOMBRE[otroU]}</b><small id="estado"> </small></div>
-      <button class="icono" id="b-gal" aria-label="Galería">🖼️</button>
-      <button class="icono" id="b-hor" aria-label="Horóscopo">✨</button>
-      <button class="icono" id="b-menu" aria-label="Menú">⋮</button>
+      <button class="planeta-btn" id="contador" aria-label="Nuestro planeta"></button>
+      <button class="icono" id="b-gal" aria-label="Galería">${ico("galeria")}</button>
+      <button class="icono" id="b-menu" aria-label="Ajustes">⋮</button>
     </header>
-    <div class="tira" id="tira"><button id="contador">💞</button><button id="cuenta" class="chip cuenta" hidden></button><button id="chip-tele" class="chip tele-chip" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner ? `<div class="chip banner">${esc(banner)}</div>` : ""}</div>
+    <div class="tira" id="tira"><button id="cuenta" class="chip cuenta" hidden></button><button id="chip-tele" class="chip tele-chip" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner && localStorage.getItem("np-banner") !== banner ? `<button class="chip banner" id="b-banner">${esc(banner)}</button>` : ""}</div>
     <div id="aviso"></div>
     <main class="mensajes" id="lista"><button class="cargar-mas oculto" id="mas">Cargar mensajes anteriores</button></main>
     <div id="resp"></div>
@@ -215,7 +216,8 @@ async function pantallaChat() {
   </div>`);
   app.append(el);
   $("#b-gal").onclick = pantallaGaleria;
-  $("#b-hor").onclick = hojaHoroscopo;
+  // el saludo de la fecha se va con un toque y no vuelve
+  $("#b-banner")?.addEventListener("click", (e) => { localStorage.setItem("np-banner", banner); e.currentTarget.remove(); });
   $("#b-menu").onclick = hojaMenu;
   $("#contador").onclick = pantallaLogros;
   $("#cuenta").onclick = () => G.hojaCuentas(ctxG(), pintarCuenta);
@@ -562,13 +564,13 @@ function armarCompositor() {
   comp.innerHTML = "";
   comp.append(h(`<div style="display:contents">
     <div class="caja">
-      <button class="icono" id="b-st" aria-label="Stickers">😊</button>
-      <button class="icono" id="b-beso" aria-label="Mandar dos besos">💋</button>
-      <textarea id="txt" rows="1" placeholder="Escribí algo lindo…"></textarea>
-      <button class="icono" id="b-adj" aria-label="Adjuntar">📎</button>
-      <button class="icono" id="b-mas" aria-label="Juegos y más">➕</button>
+      <button class="icono" id="b-st" aria-label="Stickers">${ico("panda")}</button>
+      <button class="icono" id="b-beso" aria-label="Mandar dos besos. Mantené apretado para más mimos">${ico("beso")}</button>
+      <textarea id="txt" rows="1" placeholder="Mensaje…"></textarea>
+      <button class="icono" id="b-adj" aria-label="Adjuntar">${ico("clip")}</button>
+      <button class="icono" id="b-mas" aria-label="Más">${MAS}</button>
     </div>
-    <button class="enviar" id="b-env" aria-label="Grabar audio">🎤</button>
+    <button class="enviar" id="b-env" aria-label="Grabar audio">${ico("microfono")}</button>
     <input type="file" id="f-gal" accept="image/*,video/*" multiple hidden>
     <input type="file" id="f-cam" accept="image/*" capture="environment" hidden>
   </div>`));
@@ -579,7 +581,7 @@ function armarCompositor() {
     const hay = txt.value.trim().length > 0;
     comp.classList.toggle("con-texto", hay);
     try { txt.value ? localStorage.setItem("np-borrador", txt.value) : localStorage.removeItem("np-borrador"); } catch (_) {}
-    env.textContent = hay ? "➤" : "🎤"; env.setAttribute("aria-label", hay ? "Enviar" : "Grabar audio");
+    if (env.dataset.modo !== String(hay)) { env.dataset.modo = String(hay); env.innerHTML = ico(hay ? "enviar" : "microfono"); } env.setAttribute("aria-label", hay ? "Enviar" : "Grabar audio");
   };
   txt.addEventListener("input", () => {
     ajustar();
@@ -605,7 +607,7 @@ function armarCompositor() {
   $("#b-st").onclick = hojaStickers;
   const beso = $("#b-beso");
   let tBeso = null, fueLatido = false;
-  beso.addEventListener("pointerdown", () => { fueLatido = false; tBeso = setTimeout(() => { fueLatido = true; mandarLatido(); }, 550); });
+  beso.addEventListener("pointerdown", () => { fueLatido = false; tBeso = setTimeout(() => { fueLatido = true; vibrar(20); hojaMimos(); }, 480); });
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => beso.addEventListener(ev, () => clearTimeout(tBeso)));
   beso.addEventListener("contextmenu", (e) => e.preventDefault());
   beso.onclick = () => { if (fueLatido) return; vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); };
@@ -955,12 +957,12 @@ async function actualizarContador() {
   contadorVisto = Date.now(); contadorDia = diaClave(new Date());
   const { data: est } = await sb.rpc("estadisticas");
   const r = calcular(est);
-  if (!r.total) { el.innerHTML = `${planetaSVG(r)}<span>Nuestro planeta está por nacer</span>`; return; }
-  const dias = r.desde;
+  const pet = petalosDe(r.diasHablados);
   const antes = Number(localStorage.getItem("np-dias-vistos") || 0);
   localStorage.setItem("np-dias-vistos", String(r.diasHablados));
-  if (r.diasHablados > antes && antes > 0) setTimeout(() => { el.classList.add("crece"); MV.chispasEn(el.querySelector("svg"), "polvo"); setTimeout(() => el.classList.remove("crece"), 900); }, 900);
-  el.innerHTML = `${planetaSVG(r)}<span>${dias === 0 ? "Hoy empezó nuestro planeta" : `${dias} ${dias === 1 ? "día" : "días"} juntos acá`}${r.diasHablados ? ` · 🌱 ${r.diasHablados}` : ""}</span>`;
+  if (r.diasHablados > antes && antes > 0) setTimeout(() => { el.classList.add("crece"); MV.chispasEn(el, "polvo"); setTimeout(() => el.classList.remove("crece"), 900); }, 900);
+  el.innerHTML = `<span class="pb-dibujo"><img class="pb-rosa" src="sprites/rosa-${pet === 0 ? 0 : pet <= 6 ? 1 : 2}.webp" alt=""><img class="pb-planeta" src="sprites/planeta.webp" alt=""></span><b>${r.diasHablados}</b>`;
+  el.setAttribute("aria-label", `Nuestro planeta: ${r.diasHablados} días compartidos`);
   nuevos(r, yo.usuario).forEach((l, i) => setTimeout(() => festejarLogro(l), 600 + i * 2600));
 }
 function festejarLogro(l) {
@@ -972,7 +974,7 @@ function festejarLogro(l) {
   setTimeout(() => el.remove(), 2800);
 }
 async function pantallaLogros() {
-  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="l-x">←</button><b>Nuestros logros</b></div><div class="logros" id="lg"><p class="sub" style="margin:30px auto">Cargando…</p></div></div>`);
+  const el = h(`<div class="pantalla"><div class="barra-sup"><button class="icono" id="l-x">←</button><b>Nuestro planeta</b></div><div class="logros" id="lg"><p class="sub" style="margin:30px auto">Cargando…</p></div></div>`);
   document.body.append(el);
   $("#l-x", el).onclick = () => el.remove();
   const { data: est } = await sb.rpc("estadisticas");
@@ -983,16 +985,15 @@ async function pantallaLogros() {
     <div class="planeta-cont">${planetaSVG(r, true)}
       <p class="sub">${pet ? `Su rosa tiene ${pet} pétalos abiertos${pet < 12 ? ". Cada 2 días compartidos se abren 2 más, hasta 12" : " y no se cierra más"}.` : "La rosa se abre el primer día que hablen los dos."} Cada día compartido suma una estrella${r.logros.filter((l) => l.ok).length >= 4 ? ", y la panda ya vive en el planeta" : ". Con 4 logros llega la panda"}.</p></div>
     <div class="stats">
-      <div><b>${r.diasHablados}</b><small>🌱 días compartidos</small></div>
-      <div><b>${r.mejor}</b><small>⭐ más días seguidos</small></div>
-      <div><b>${r.desde}</b><small>💞 días acá</small></div>
-      <div><b>${r.total.toLocaleString("es-AR")}</b><small>💬 mensajes</small></div>
+      <div><b>${r.diasHablados}</b><small>días compartidos</small></div>
+      <div><b>${r.total.toLocaleString("es-AR")}</b><small>mensajes</small></div>
     </div>
-    <p class="sub" style="margin:4px 6px 14px;font-size:.85rem">Cada día que los dos se escriben suma uno, para siempre. Si un día no hablan, no se pierde nada. Tocá a los habitantes del planeta 👆</p>
+    <p class="sub" style="margin:4px 6px 14px;font-size:.85rem">Cada día que los dos se escriben suma uno, y nunca se pierde. Tocá a los habitantes: cada uno te cuenta algo.</p>
     <button class="boton ci-boton" id="l-cielo">🌌 Ver nuestro cielo de momentos</button>
-    <h4 class="hab-tit">🪐 Habitantes del planeta</h4>
+    <h4 class="hab-tit">Habitantes</h4>
     <p class="sub" style="margin:0 6px 10px;font-size:.85rem">Van llegando con los días en que hablan los dos (llevan ${r.diasHablados}). No se van nunca.</p>
     <div class="habitantes">${HABITANTES.map((x) => { const ok = r.diasHablados >= x.dias; return `<div class="hab-item ${ok ? "ok" : ""}" data-hab="${x.id}"><span>${!ok ? "❔" : x.id === "fanal" ? `<img src="sprites/rosa-2.webp" alt="">` : `<img src="sprites/${x.id}.webp" alt="">`}</span><b>${ok ? esc(x.n) : "¿Quién será?"}</b><small>${ok ? esc(x.d) : `Llega a los ${x.dias} días (faltan ${x.dias - r.diasHablados})`}</small></div>`; }).join("")}</div>
+    <h4 class="hab-tit">Logros</h4>
     ${r.logros.map((l) => `<div class="logro ${l.ok ? "ok" : ""}"><span class="e">${l.ok ? l.e : "🔒"}</span><div class="info"><b>${esc(l.t)}</b><small>${esc(l.d)}</small>${l.ok ? "" : `<div class="barra"><i style="width:${Math.round((l.valor / l.meta) * 100)}%"></i></div>`}</div>${l.ok ? '<span class="chk">✓</span>' : `<small class="prog">${l.valor}/${l.meta}</small>`}</div>`).join("")}`;
   const contar = (id) => {
     const x = HISTORIAS[id]; if (!x) return;
@@ -1082,37 +1083,46 @@ async function cargarPartida(id) {
 }
 function abrirPartida(pj) { juegoAbierto = abrirJuego(pj, ctxJuegos()); }
 function hojaJuegos() {
-  const el = hoja(`<h3>🎮 ¿A qué jugamos?</h3><div class="jg-lista">${JUEGOS.map((j) => `<button data-j="${j.id}"><span>${j.e}</span><div><b>${j.n}</b><small>${esc(j.d)}</small></div></button>`).join("")}</div>`);
+  const el = hoja(`<h3>🎮 ¿A qué jugamos?</h3><div class="jg-lista">${JUEGOS.map((j) => `<button data-j="${j.id}"><span>${j.e}</span><div><b>${j.n}</b><small>${esc(j.d)}</small></div></button>`).join("")}<button data-dados><span>${ico("dados")}</span><div><b>Dados para decidir</b><small>Si sale par, gana el sí</small></div></button></div>`);
+  el.querySelector("[data-dados]").onclick = () => { el.remove(); hojaDados(); };
   el.querySelectorAll("[data-j]").forEach((b) => b.onclick = async () => {
     el.remove();
     const pj = await crearPartida(ctxJuegos(), b.dataset.j);
     if (pj) abrirPartida(pj);
   });
 }
-function hojaMas() {
+const MAS = `<svg class="ico-mas" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`;
+// todo lo que dice "pienso en vos", junto
+function hojaMimos() {
   const esNico = yo.usuario === "nico";
+  const el = hoja(`<h3>Mimos</h3><div class="mimos">
+    <button data-m="besos">${ico("beso")}<b>Dos besos</b></button>
+    <button data-m="latido">${ico("latido")}<b>Latido</b></button>
+    <button data-m="zumbido"><img class="ico" src="sprites/${esNico ? "panda-salto" : "rosa-sacude"}.webp" alt=""><b>${esNico ? "Pisotón" : "Sacudón"}</b></button>
+    <button data-m="abrazo"><span class="ico mi-abrazo"><img src="stickers/garabato/juntitos.webp" alt=""></span><b>Abrazo</b></button></div>`);
+  const hacer = { besos: () => { vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); }, latido: mandarLatido, zumbido: mandarZumbido, abrazo: () => NO.hojaAbrazo(ctxG()) };
+  el.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { el.remove(); hacer[b.dataset.m](); });
+}
+function hojaMas() {
   const grupos = [
-    ["Nosotros", [["abrazo", "🤗", "Abrazo"], ["vales", "🎟️", "Vales"], ["zumbido", esNico ? "🐼" : "🌹", esNico ? "Pisotón" : "Sacudón"], ["dibujo", "🖍️", "Dibujito"]]],
-    ["Diversión", [["tele", "📺", "El tele"], ["juegos", "🎮", "Juegos"], ["musica", "🎵", "Música"], ["dados", "🎲", "Dados"]]],
-    ["Recuerdos y planes", [["buscar", "🔎", "Buscar"], ["destacados", "⭐", "Destacados"], ["cielo", "🌌", "Cielo"], ["capsula", "💌", "Cápsula"], ["cuenta", "⏳", "Cuenta"], ["listas", "📝", "Listas"], ["encuesta", "📊", "Encuesta"], ["pregunta", "💭", "Pregunta"], ["logros", "🪐", "Planeta"], ...(regaloMio ? [["regalo", "🎁", "Tu regalo"]] : []), ...(regaloArmado ? [["regalo-previa", "🎁", "Su regalo"]] : [])]],
+    ["Nosotros", [["mimos", "latido", "Mimos"], ["vales", "vale", "Vales"], ["dibujo", "dibujo", "Dibujito"], ["logros", "", "Planeta"]]],
+    ["Diversión", [["tele", "tele", "El tele"], ["juegos", "juegos", "Juegos"], ["musica", "musica", "Música"], ["horoscopo", "horoscopo", "Horóscopo"]]],
+    ["Recuerdos y planes", [["buscar", "buscar", "Buscar"], ["destacados", "destacados", "Destacados"], ["cielo", "cielo", "Cielo"], ["capsula", "capsula", "Cápsula"], ["cuenta", "cuenta", "Cuenta"], ["listas", "listas", "Listas"], ["encuesta", "encuesta", "Encuesta"], ["pregunta", "pregunta", "Pregunta"]]],
   ];
-  const el = hoja(`<div class="grilla-mas">${grupos.map(([t, l]) => `<h4>${t}</h4><div>${l.map(([a, e, n]) => `<button data-a="${a}"><span>${e}</span>${n}</button>`).join("")}</div>`).join("")}</div>`);
+  const el = hoja(`<div class="grilla-mas">${grupos.map(([t, l]) => `<h4>${t}</h4><div>${l.map(([a, i, n]) => `<button data-a="${a}">${i ? ico(i) : `<img class="ico" src="sprites/planeta.webp" alt="">`}${n}</button>`).join("")}</div>`).join("")}</div>`);
   el.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
     el.remove();
     const a = b.dataset.a;
-    if (a === "abrazo") NO.hojaAbrazo(ctxG());
+    if (a === "mimos") hojaMimos();
+    if (a === "horoscopo") hojaHoroscopo();
     if (a === "vales") NO.pantallaVales(ctxG());
     if (a === "buscar") NO.pantallaBuscar(ctxG());
     if (a === "pregunta") abrirPregunta();
     if (a === "logros") pantallaLogros();
     if (a === "destacados") G.pantallaDestacados(ctxG());
     if (a === "cielo") CI.pantallaCielo(ctxCielo());
-    if (a === "regalo" && regaloMio) RG.abrirRegalo(ctxG(), regaloMio);
-    if (a === "regalo-previa" && regaloArmado) RG.abrirRegalo(ctxG(), regaloArmado, { vistaPrevia: true });
     if (a === "tele") TL.abrir();
     if (b.dataset.a === "juegos") hojaJuegos();
-    if (b.dataset.a === "dados") hojaDados();
-    if (b.dataset.a === "zumbido") mandarZumbido();
     if (b.dataset.a === "musica") hojaMusica(ctxMusica());
     if (b.dataset.a === "encuesta") G.hojaEncuesta(ctxG());
     if (b.dataset.a === "dibujo") G.abrirDibujo(ctxG());
@@ -1170,7 +1180,7 @@ function ctxCielo() {
 async function pintarPregunta() {
   const b = $("#pregunta"); if (!b) return;
   await CI.estadoPregunta(ctxCielo());
-  b.hidden = false;
+  b.hidden = CI.yaRespondi();
   b.textContent = CI.textoChip(otro ? NOMBRE[otro.usuario] : yo.usuario === "nico" ? "Gianna" : "Nico");
 }
 async function abrirPregunta() { hojaPreguntaAbierta = await CI.hojaPregunta(ctxCielo(), pintarPregunta); }
@@ -1206,7 +1216,7 @@ function ctxG() {
 function pintarCuenta() {
   const b = $("#cuenta"); if (!b) return;
   const c = G.proximaCuenta();
-  b.hidden = !c; b.textContent = G.textoCuenta(c);
+  b.hidden = !c || new Date(c.fecha) - Date.now() > 31 * 864e5; b.textContent = G.textoCuenta(c);
 }
 setInterval(pintarCuenta, 60000);
 // cápsulas: refresca la cuenta de las cerradas y festeja cuando una se abre con el chat abierto
@@ -1368,7 +1378,7 @@ function pantallaManual() {
     <h4>🌧️ Palabras mágicas</h4>
     <p>Algunas frases hacen llover cosas en la pantalla de los dos: <b>te amo / te quiero</b> → corazones · <b>buenas noches / a mimir</b> → estrellas · <b>te extraño</b> → pétalos · <b>feliz cumple / navidad / año</b> → confeti · <b>rosa / principito</b> → rosas · <b>panda</b> → pandas.</p>
     <h4>🪐 Nuestro planeta y logros</h4>
-    <p>Arriba del chat está su planetita. <b>La rosa abre 2 pétalos cada 2 días compartidos</b> (hasta 12) y no se vuelve a cerrar. Cada día que hablan suma <b>una estrella</b>, y con 4 logros aparece <b>la panda</b>.</p>
+    <p>Arriba, al lado del nombre, está su planetita con los días compartidos. <b>La rosa abre 2 pétalos cada 2 días compartidos</b> (hasta 12) y no se vuelve a cerrar. Cada día que hablan suma <b>una estrella</b>, y con 4 logros aparece <b>la panda</b>.</p>
     <p>Además le van llegando <b>habitantes</b> según los días en que hablaron los dos: dos volcanes (10), el zorro (20), la luna (30), un par de dados (40), un baobab (60), una pizza (80), el farol (100), el fanal de la rosa (120), un tablero (150) y una estrella fugaz (200). En Logros se ve quién ya llegó y cuánto falta para el próximo.</p>
     <p>Tocá el planeta para ver los días compartidos y los <b>logros</b>. A cada habitante lo podés tocar: te cuenta su historia.</p>
     <h4>🎨 Cómo se ve</h4>
@@ -1658,4 +1668,5 @@ function hojaTemas() {
   });
 }
 
+vestirSolo();
 iniciar();

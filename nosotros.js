@@ -4,7 +4,7 @@ import { chispas } from "./movimiento.js";
 // ---------- Abrazo ----------
 export function hojaAbrazo(ctx) {
   const otro = ctx.nombreOtro();
-  const el = ctx.hoja(`<h3>🤗 Un abrazo</h3><div class="ab-opciones">
+  const el = ctx.hoja(`<h3>Un abrazo</h3><div class="ab-opciones">
     <button data-a="pedir"><img src="sprites/panda.webp" alt=""><b>Necesito un abrazo</b><small>No hace falta explicar nada</small></button>
     <button data-a="dar"><img src="sprites/rosa-2.webp" alt=""><b>Te abrazo</b><small>Le llega a ${ctx.esc(otro)} al instante</small></button></div>`);
   el.querySelector('[data-a="pedir"]').onclick = () => { el.remove(); ctx.enviar({ tipo: "sticker", texto: "🤗 Necesito un abrazo", meta: { abrazo: { pide: true } } }, { aviso: "necesita un abrazo", fuerte: true }); };
@@ -17,7 +17,7 @@ export function hojaAbrazo(ctx) {
 export function tarjetaAbrazoHTML(m, ctx) {
   const a = m.meta.abrazo, mia = m.autor === ctx.yo.id, quien = ctx.esc(ctx.nombreDe(m.autor));
   if (a.dado) return `<div class="ab-tarjeta"><div class="ab-dibujo"><img src="stickers/garabato/juntitos.webp" alt=""></div><b>${a.pide ? "Se abrazaron" : mia ? "Le diste un abrazo" : `${quien} te abrazó`}</b><button data-ab="ver">Verlo de nuevo</button></div>`;
-  return `<div class="ab-tarjeta"><div class="ab-dibujo chico"><img src="sprites/panda.webp" alt=""></div><b>${mia ? "Pediste un abrazo" : `${quien} necesita un abrazo`}</b>${mia ? `<small>Va a estar acá hasta que llegue</small>` : `<button class="si" data-ab="dar">🤗 Abrazar</button>`}</div>`;
+  return `<div class="ab-tarjeta"><div class="ab-dibujo chico"><img src="sprites/panda.webp" alt=""></div><b>${mia ? "Pediste un abrazo" : `${quien} necesita un abrazo`}</b>${mia ? `<small>Va a estar acá hasta que llegue</small>` : `<button class="si" data-ab="dar">Abrazar</button>`}</div>`;
 }
 export function activarAbrazo(b, m, ctx) {
   b.querySelector('[data-ab="ver"]')?.addEventListener("click", (e) => { e.stopPropagation(); animarAbrazo(); });
@@ -64,7 +64,7 @@ const valeHTML = (v, ctx, pie = "") => `<div class="va-vale ${v.estado || ""}"><
 export function tarjetaValeHTML(m, ctx) {
   const v = m.meta.vale, mia = m.autor === ctx.yo.id, q = ctx.esc(ctx.nombreDe(m.autor));
   const t = { regalo: mia ? "Le regalaste un vale" : `${q} te regaló un vale`, canje: mia ? "Querés usar tu vale" : `${q} quiere usar su vale`, usado: "Vale cumplido 💞" }[v.accion] || "Vale";
-  return `<div class="va-msj"><small>${t}</small>${valeHTML(v, ctx)}<button data-vales>${v.accion === "regalo" && !mia ? "Ver mis vales" : "Ver los vales"}</button></div>`;
+  return `<div class="va-msj"><small>${t}</small><button data-vales aria-label="Ver los vales">${valeHTML(v, ctx)}</button></div>`;
 }
 const enChat = (v, accion) => ({ tipo: "sticker", texto: `🎟️ ${v.titulo}`, meta: { vale: { id: v.id, emoji: v.emoji, titulo: v.titulo, detalle: v.detalle, accion } } });
 let pantallaAbierta = null;

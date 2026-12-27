@@ -33,11 +33,12 @@ export async function estadoPregunta(ctx) {
   estado = { yo: !!data?.yo, otro: !!data?.otro, fecha };
   return estado;
 }
+export const yaRespondi = () => !!estado.yo;
 export function textoChip(nombreOtro) {
   if (estado.yo && estado.otro) return "💞 Pregunta del día: ¡respondieron los dos!";
-  if (estado.otro) return `💭 ${nombreOtro} respondió la pregunta del día`;
+  if (estado.otro) return `${nombreOtro} respondió la pregunta del día`;
   if (estado.yo) return `💭 Pregunta del día: falta ${nombreOtro}`;
-  return "💭 Pregunta del día";
+  return "Pregunta del día";
 }
 export async function hojaPregunta(ctx, alCambiar) {
   const fecha = hoyAR(), pregunta = preguntaDe(fecha);
