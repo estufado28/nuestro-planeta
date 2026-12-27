@@ -1,6 +1,8 @@
 /* Las tildes y la ñ de Gaegu son de otro grosor: Gaegu solo pone las letras comunes y Mali las acentuadas */
 @font-face{font-family:"Gaegu ABC";font-weight:400;font-display:swap;src:url(fonts/gaegu-latin-400-normal.woff2) format("woff2");unicode-range:U+20-7E}
 @font-face{font-family:"Gaegu ABC";font-weight:700;font-display:swap;src:url(fonts/gaegu-latin-700-normal.woff2) format("woff2");unicode-range:U+20-7E}
+@font-face{font-family:"Gaegu ABC";font-weight:400;font-display:swap;src:url(fonts/mali-latin-400-normal.woff2) format("woff2");unicode-range:U+A1-FF;size-adjust:82%}
+@font-face{font-family:"Gaegu ABC";font-weight:700;font-display:swap;src:url(fonts/mali-latin-700-normal.woff2) format("woff2");unicode-range:U+A1-FF;size-adjust:82%}
 /* ====== Identidad: Cuaderno de charlas ====== */
 :root{
   --papel:#FFFDF7; --fondo-1:#F6F1E7; --fondo-2:#F6F1E7; --linea:rgba(80,120,200,.16);
@@ -983,3 +985,80 @@ html.mov-reducido .ci-estrella,html.mov-reducido .ci-linea{opacity:1;stroke-dash
 .tl-datos div{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.tl-datos div button{min-height:36px;padding:0 8px;border-radius:999px;border:2px solid var(--tinta);background:var(--panel);color:var(--texto);font-weight:800;font-size:.76rem;white-space:nowrap}.tl-datos .si{background:#ffd23f!important;color:#141414!important}
 /* con el teclado abierto queda solo la pantalla */
 @media (max-height:560px){.tl-antenas,.tl-pie,.tl-barra,.tele .tl-ctl{display:none}.tl-mueble{max-width:min(100%,58vh);padding:6px}.tl-mueble:fullscreen .tl-ctl{display:flex}.tl-mueble:fullscreen .tl-barra{display:block}}
+
+/* Chat más liviano y legible */
+:root{--rosa-bur:#FFD0DB;--rosa-txt:#3a1420}
+body[data-cielo=noche]{--rosa-bur:#6d2b42;--rosa-txt:#ffeaf0}
+.burbuja,.burbuja.de-gianna,.burbuja.de-nico{border-width:1.75px}
+.burbuja.de-gianna{background:var(--rosa-bur);color:var(--rosa-txt)}
+.de-item.de-gianna{background:var(--rosa-bur);color:var(--rosa-txt)}
+.burbuja.de-gianna .cita{background:rgba(120,20,50,.1);border-left-color:#d11f45}
+.burbuja .cita b,.burbuja.de-nico .cita b,.burbuja.de-gianna .cita b{color:#b3163c}
+body[data-cielo=noche] .burbuja .cita b{color:#ffb3c6}
+.pie{font-size:.7rem;opacity:.82}
+.cabecera,.compositor .caja{border-width:2px}
+.cabecera{padding:5px 10px}
+.compositor.con-texto #b-beso,.compositor.con-texto #b-adj{display:none}
+.hoja .tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.hoja .tabs::-webkit-scrollbar{display:none}.hoja .tabs>*{flex-shrink:0}
+@media (max-height:560px){.tira{display:none}}
+.reint{background:#ffd23f;color:#141414;border:1.5px solid #141414;border-radius:999px;padding:4px 10px;font-weight:800;font-size:.74rem;min-height:32px;margin-left:6px}
+/* Menú en grilla */
+.grilla-mas h4{margin:10px 4px 7px;font-size:.84rem;color:var(--suave);font-weight:800}
+.grilla-mas>div{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grilla-mas button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;padding:6px 2px;border-radius:16px;border:1.75px solid var(--tinta);background:var(--panel);color:var(--texto);font-weight:700;font-size:.78rem;transition:transform .12s}
+.grilla-mas button span{font-size:1.6rem;line-height:1}
+.grilla-mas button:active{transform:scale(.94);background:var(--resalta);color:#141414}
+/* Abrazo */
+.ab-opciones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.ab-opciones button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px;border-radius:20px;border:2px solid var(--tinta);background:var(--panel);color:var(--texto);text-align:center}
+.ab-opciones img{width:84px;height:84px;object-fit:contain}.ab-opciones small{color:var(--suave)}
+.burbuja.es-abrazo,.burbuja.es-vale{min-width:200px;padding:10px 12px 6px}
+.ab-tarjeta{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.ab-dibujo{width:140px;height:112px;overflow:hidden}.ab-dibujo img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.ab-dibujo.chico{width:84px;height:84px}.ab-dibujo.chico img{object-fit:contain}
+.ab-tarjeta small{opacity:.8}
+.ab-tarjeta button,.va-msj>button{min-height:40px;padding:0 16px;border-radius:999px;border:1.75px solid #141414;background:#fff;color:#141414;font-weight:800;font-size:.85rem}
+.ab-tarjeta button.si{background:#ffd23f}
+.abrazo{position:fixed;inset:0;z-index:96;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(58,18,36,.72);animation:fundido .25s both}
+.abrazo.fuera{opacity:0;transition:opacity .4s}
+.abrazo p{font-family:"Gaegu ABC","Mali",cursive;font-weight:700;font-size:2rem;color:#fff;margin:14px 20px 0;text-align:center;animation:abTexto .5s 1s both}
+.ab-escena{position:relative;width:min(80vw,320px);aspect-ratio:1/.86}
+.ab-panda,.ab-rosa{position:absolute;bottom:8%;width:44%;object-fit:contain;animation:abVienePanda 1s cubic-bezier(.4,0,.6,1) both}
+.ab-panda{left:0}.ab-rosa{right:0;animation-name:abVieneRosa}
+.ab-juntos{position:absolute;inset:0;overflow:hidden;border-radius:30px;animation:abJuntos .6s .92s cubic-bezier(.2,1.6,.4,1) both,abMece 1.6s 1.6s ease-in-out infinite}
+.ab-juntos img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+@keyframes abVienePanda{0%{transform:translateX(-80vw)}85%{transform:translateX(26%);opacity:1}100%{transform:translateX(34%);opacity:0}}
+@keyframes abVieneRosa{0%{transform:translateX(80vw)}85%{transform:translateX(-26%);opacity:1}100%{transform:translateX(-34%);opacity:0}}
+@keyframes abJuntos{from{opacity:0;transform:scale(.6)}}
+@keyframes abMece{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg) scale(1.03)}}
+@keyframes abTexto{from{opacity:0;transform:translateY(10px)}}
+/* Vales */
+.va-cont{flex:1;overflow-y:auto;padding:12px 14px calc(20px + env(safe-area-inset-bottom))}
+.va-nuevo{width:100%;margin:4px 0 14px}
+.va-vale{display:flex;gap:12px;align-items:center;background:#fff6d6;color:#141414;border:2px dashed #141414;border-radius:16px;padding:12px;text-align:left}
+.va-lista .va-vale{margin-bottom:11px}
+.va-vale.pedido{background:#ffd0db;border-style:solid}.va-vale.usado{background:#eee9dd;opacity:.72}
+.va-emoji{font-size:2.2rem;flex:none}.va-vale>div{flex:1;min-width:0}
+.va-vale small{font-size:.75rem;opacity:.75;font-weight:700}.va-vale b{display:block;font-size:1.08rem;line-height:1.2;overflow-wrap:anywhere}.va-vale p{margin:3px 0 0;font-size:.86rem;line-height:1.35;overflow-wrap:anywhere}
+.va-pie{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:9px}.va-pie small{flex:1 0 auto}
+.va-pie button{min-height:38px;padding:0 13px;border-radius:999px;border:1.75px solid #141414;background:#ffd23f;color:#141414;font-weight:800;font-size:.8rem}.va-pie button[data-e=guardado],.va-pie button[data-e=borrar]{background:#fff}
+.va-msj{display:flex;flex-direction:column;gap:7px}.va-msj>small{font-weight:700}.va-msj>button{align-self:center}
+.va-ideas{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 12px}
+.va-ideas button{min-height:38px;padding:0 12px;border-radius:999px;border:1.75px solid var(--tinta);background:var(--panel);color:var(--texto);font-weight:700;font-size:.82rem}.va-ideas .activo{background:#ffd23f;color:#141414}
+.va-form{display:flex;gap:8px;margin-bottom:8px}.va-form .campo{max-width:none;min-width:0}.va-form #va-e{width:64px;flex:none;text-align:center;padding-left:4px;padding-right:4px}.va-form #va-t{flex:1}
+/* Buscar */
+.bu-form{padding:12px 14px 4px}.bu-form .campo{max-width:none;width:100%}
+.bu-res{flex:1;overflow-y:auto;padding:4px 14px calc(20px + env(safe-area-inset-bottom))}
+.bu-item{border-bottom:1px solid color-mix(in srgb,var(--tinta) 18%,transparent)}
+.bu-item>button{display:block;width:100%;text-align:left;padding:11px 2px;color:var(--texto)}
+.bu-item small{display:block;color:var(--suave);font-size:.76rem;margin-bottom:2px}.bu-item span{line-height:1.4;overflow-wrap:anywhere}
+.bu-item mark{background:#ffd23f;color:#141414;border-radius:4px;padding:0 2px}
+.bu-contexto{padding:2px 0 12px;display:flex;flex-direction:column;gap:4px}
+.bu-contexto p{margin:0;padding:6px 11px;border-radius:14px;max-width:84%;font-size:.88rem;overflow-wrap:anywhere;border:1.25px solid var(--tinta);background:var(--el);color:var(--el-texto)}
+.bu-contexto .de-gianna{background:var(--rosa-bur);color:var(--rosa-txt)}.bu-contexto .de-nico{align-self:flex-end}.bu-contexto .este{outline:3px solid #ffd23f}
+/* Habitantes que cuentan su historia */
+.planeta-cont .hab,.planeta-cont .fugaz{cursor:pointer}
+.planeta-cont .salta>*{animation:habSalta .7s cubic-bezier(.3,1.6,.5,1);transform-box:fill-box;transform-origin:50% 100%}
+@keyframes habSalta{0%,100%{transform:none}30%{transform:translateY(-9px) scale(1.08,.96)}60%{transform:scale(1.1,.88)}80%{transform:translateY(-3px)}}
+.hab-globo{background:var(--panel);border:2px solid var(--tinta);border-radius:18px;padding:9px 16px;max-width:320px;margin:2px auto 8px;text-align:center;animation:pantallaEntra .3s both}
+.hab-globo b{font-family:"Gaegu ABC","Mali",cursive;font-size:1.3rem}.hab-globo p{margin:2px 0 0;line-height:1.4}

@@ -72,9 +72,25 @@ export const HABITANTES = [
   { id: "tablero", e: "♟️", n: "Un tablero", d: "Para los juegos de mesa de siempre", dias: 150 },
   { id: "fugaz", e: "🌠", n: "Una estrella fugaz", d: "Pasa por el cielo de su planeta", dias: 200 },
 ];
+// lo que cuenta cada uno cuando lo tocan
+export const HISTORIAS = {
+  volcanes: ["Los volcanes", "Calientan el planeta cuando los abrazos quedan lejos."],
+  zorro: ["El zorro", "Guarda los secretos que solo ustedes dos entienden."],
+  luna: ["La luna", "Se queda despierta para acompañar sus últimas charlas."],
+  dados: ["Los dados", "Llegaron para demostrar que perder juntos también es divertido."],
+  baobab: ["El baobab", "Crece despacito con cada sueño que imaginan juntos."],
+  pizza: ["La pizza", "Siempre guarda la última porción para el otro."],
+  farol: ["El farol", "Ilumina el camino de vuelta cuando alguno tuvo un día difícil."],
+  fanal: ["El fanal", "Protege a la rosa del viento, pero nunca le impide crecer."],
+  fugaz: ["La estrella fugaz", "Trae un deseo que todavía les queda por cumplir."],
+  tablero: ["El tablero", "Conoce todas sus partidas y sus pequeñas trampitas."],
+  torta: ["La tortita de 24", "Conserva la dulzura de la noche en que la rosa cumplió 24."],
+  panda: ["Panda", "Encontró un planeta entero donde cuidar a su flor favorita."],
+  rosa: ["La rosa", "Descubrió que su lugar favorito estaba entre los brazos de un panda."],
+};
 export function planetaSVG(r, grande = false) {
   const estrellas = Math.min(40, r.diasHablados - (r.diasHablados % 2));
-  const petalos = petalosDe(r.racha);
+  const petalos = petalosDe(r.diasHablados);
   const logrosOk = r.logros.filter((l) => l.ok).length;
   let s = `<svg viewBox="0 0 200 200" class="planeta ${grande ? "grande" : ""}" role="img" aria-label="Nuestro planeta">`;
   for (let i = 0; i < estrellas; i++) {
@@ -104,8 +120,8 @@ export function planetaSVG(r, grande = false) {
   if (hoyAR >= "2026-12-23") s += `<g class="hab" data-h="torta">${img("torta", 93, 110, 30, 31)}</g>`;
   // la rosa: capullo, medio abierta o en plena flor según la racha
   const etapa = petalos === 0 ? 0 : petalos <= 6 ? 1 : 2;
-  s += `<g class="rosa-pl">${img(`rosa-${etapa}`, 70, 34, 60, 60)}</g>`;
-  if (tiene("fanal") && petalos >= 12) s += `<path data-h="fanal" d="M70 94 v-42 a30 30 0 0 1 60 0 v42z" fill="rgba(200,230,255,.22)" stroke="#9cc7e6" stroke-width="2.2"/><path d="M78 56 q4 -14 14 -18" stroke="rgba(255,255,255,.8)" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  s += `<g class="rosa-pl hab" data-h="rosa">${img(`rosa-${etapa}`, 70, 34, 60, 60)}</g>`;
+  if (tiene("fanal") && petalos >= 12) s += `<path data-h="fanal" style="pointer-events:none" d="M70 94 v-42 a30 30 0 0 1 60 0 v42z" fill="rgba(200,230,255,.22)" stroke="#9cc7e6" stroke-width="2.2"/><path d="M78 56 q4 -14 14 -18" stroke="rgba(255,255,255,.8)" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   return s + "</svg>";
 }
 
