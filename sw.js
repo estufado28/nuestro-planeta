@@ -1,5 +1,5 @@
-const VERSION = "np-v32";
-const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "logros.js", "efectos.js", "editor.js", "giphy.js", "juegos.js", "musica.js", "gadgets.js", "movimiento.js", "cielo.js", "zoom.js", "regalo.js", "enlaces.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png", "sprites/planeta.webp", "sprites/rosa-0.webp", "sprites/rosa-1.webp", "sprites/rosa-2.webp", "sprites/panda.webp"];
+const VERSION = "np-v33";
+const BASE = ["./", "index.html", "styles.css", "app.js", "temas.js", "horoscopo.js", "logros.js", "efectos.js", "editor.js", "giphy.js", "juegos.js", "musica.js", "gadgets.js", "movimiento.js", "cielo.js", "zoom.js", "regalo.js", "enlaces.js", "tele.js", "config.js", "supabase.js", "manifest.webmanifest", "icons/icon-192.png", "sprites/planeta.webp", "sprites/rosa-0.webp", "sprites/rosa-1.webp", "sprites/rosa-2.webp", "sprites/panda.webp"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(BASE.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));

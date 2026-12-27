@@ -11,6 +11,7 @@ import * as G from "./gadgets.js";
 import { activarZoom } from "./zoom.js";
 import * as RG from "./regalo.js";
 import * as EN from "./enlaces.js";
+import * as TL from "./tele.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
@@ -205,7 +206,7 @@ async function pantallaChat() {
       <button class="icono" id="b-hor" aria-label="Horóscopo">✨</button>
       <button class="icono" id="b-menu" aria-label="Menú">⋮</button>
     </header>
-    <div class="tira" id="tira"><button id="contador">💞</button><button id="cuenta" class="chip cuenta" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner ? `<div class="chip banner">${esc(banner)}</div>` : ""}</div>
+    <div class="tira" id="tira"><button id="contador">💞</button><button id="cuenta" class="chip cuenta" hidden></button><button id="chip-tele" class="chip tele-chip" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner ? `<div class="chip banner">${esc(banner)}</div>` : ""}</div>
     <div id="aviso"></div>
     <main class="mensajes" id="lista"><button class="cargar-mas oculto" id="mas">Cargar mensajes anteriores</button></main>
     <div id="resp"></div>
@@ -229,6 +230,7 @@ async function pantallaChat() {
   avisoPush();
   msgs.clear(); reacs.clear(); hayMasViejos = true;
   await cargarMensajes();
+  TL.iniciar({ ...ctxG(), canal: () => canal, otroOnline: () => otroOnline, presencia, alAbrir: () => abajo(true) }).catch(() => {});
   conectarTiempoReal();
   actualizarContador();
   pintarFondo();
@@ -340,7 +342,7 @@ function nodoMensaje(m) {
     }
     if (m.tipo === "texto") {
       if (soloEmoji(m.texto) && !m.responde_a) clases += " solo-emoji";
-      const t = EN.textoConEnlaces(m, esc), tarjeta = EN.tarjetaEnlaceHTML(m, esc, false);
+      const t = EN.textoConEnlaces(m, esc), tarjeta = EN.tarjetaEnlaceHTML(m, esc, true);
       if (tarjeta) clases += " es-enlace";
       cont += (t ? `<span class="txt">${t}</span>` : "") + tarjeta;
     } else if (m.tipo === "musica" && m.meta?.spotify) {
@@ -395,7 +397,7 @@ function nodoMensaje(m) {
     if (x.tagName === "VIDEO") x.classList.remove("cargando");
   });
   b.querySelectorAll("img.cap-foto").forEach((img) => img.onclick = (e) => { e.stopPropagation(); verMedia(img.src, "foto"); });
-  if (m.tipo === "texto" && !m.borrado) EN.activarEnlace(b, m, { sb, guardar: (id, vista) => { const x = msgs.get(id); if (x) { const f = cercaDelFondo(); x.meta = { ...(x.meta || {}), vista }; refrescarNodo(id); if (f) abajo(true); } } });
+  if (m.tipo === "texto" && !m.borrado) EN.activarEnlace(b, m, { sb, tele: TL.elegir, guardar: (id, vista) => { const x = msgs.get(id); if (x) { const f = cercaDelFondo(); x.meta = { ...(x.meta || {}), vista }; refrescarNodo(id); if (f) abajo(true); } } });
   if (m.tipo === "encuesta" && !m.borrado) G.activarEncuesta(b, m, ctxG());
   if (m.tipo === "capsula" && !m.borrado) G.activarCapsula(b, m, ctxG());
   b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas, m.meta?.hd));
@@ -815,7 +817,11 @@ function conectarTiempoReal() {
       const st = canal.presenceState();
       otroOnline = Object.keys(st).some((k) => k !== yo.usuario);
       actualizarEstado();
+      TL.presencia(Object.entries(st).some(([k, v]) => k !== yo.usuario && v.some((x) => x.tele)));
     })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "tele" }, ({ new: n }) => TL.recibir(n))
+    .on("postgres_changes", { event: "*", schema: "public", table: "tele_videos" }, () => TL.recargarVideos())
+    .on("broadcast", { event: "tele-reac" }, ({ payload }) => TL.reaccion(payload?.e))
     .on("broadcast", { event: "pregunta" }, () => { pintarPregunta(); hojaPreguntaAbierta?._pintar?.(); if (hojaPreguntaAbierta?.isConnected) return; toast(`💭 ${otro ? NOMBRE[otro.usuario] : ""} respondió la pregunta del día`, 3000); })
     .on("postgres_changes", { event: "*", schema: "public", table: "votos" }, ({ eventType, new: n, old: o }) => { const id = G.alCambiarVoto(eventType, n, o); if (id && msgs.has(id)) refrescarNodo(id); })
     .on("postgres_changes", { event: "*", schema: "public", table: "cuentas" }, ({ eventType, new: n, old: o }) => { G.alCambiarCuenta(eventType, n, o); pintarCuenta(); })
@@ -831,9 +837,10 @@ function conectarTiempoReal() {
       otroEscribiendo = Date.now(); actualizarEstado();
       setTimeout(actualizarEstado, 3200);
     })
-    .subscribe(async (s) => { if (s === "SUBSCRIBED") await canal.track({ desde: Date.now() }); });
+    .subscribe(async (s) => { if (s === "SUBSCRIBED") await presencia(); });
 }
 
+function presencia() { if (!document.hidden) return canal?.track({ desde: Date.now(), tele: TL.mirando() }); }
 function actualizarEstado() {
   const el = $("#estado"); if (!el) return;
   $("#av")?.classList.toggle("online", otroOnline);
@@ -860,7 +867,7 @@ async function marcarUltimaVez() { if (yo) await sb.from("perfiles").update({ ul
 document.addEventListener("visibilitychange", async () => {
   if (!yo || !$("#lista")) return;
   if (document.hidden) { marcarUltimaVez(); canal?.untrack(); }
-  else { canal?.track({ desde: Date.now() }); await sincronizar(); marcarLeidos(); }
+  else { presencia(); await sincronizar(); marcarLeidos(); }
 });
 setInterval(() => { if (!document.hidden) marcarUltimaVez(); }, 60000);
 setInterval(() => { if (yo && $("#lista")) aplicarTema(temaActual()); }, 10 * 60000);
@@ -1004,6 +1011,7 @@ function hojaJuegos() {
 function hojaMas() {
   const esNico = yo.usuario === "nico";
   const el = hoja(`<h3>➕ Más</h3><div class="opciones">
+    <button data-a="tele">📺 El tele: ver videos juntos</button>
     <button data-a="juegos">🎮 Jugar a algo</button>
     <button data-a="dados">🎲 Dados para decidir</button>
     <button data-a="zumbido">${esNico ? "🐼 Mandar un pisotón de panda" : "🌹 Mandar un sacudón de rosa"}</button>
@@ -1015,6 +1023,7 @@ function hojaMas() {
     <button data-a="listas">📝 Nuestras listas</button></div>`);
   el.querySelectorAll("[data-a]").forEach((b) => b.onclick = () => {
     el.remove();
+    if (b.dataset.a === "tele") TL.abrir();
     if (b.dataset.a === "juegos") hojaJuegos();
     if (b.dataset.a === "dados") hojaDados();
     if (b.dataset.a === "zumbido") mandarZumbido();
@@ -1226,6 +1235,10 @@ function pantallaManual() {
     <p>En 😊 está la pestaña <b>GIFs</b>: stickers animados (como los de TikTok) y GIFs, con buscador.</p>
     <h4>🖼️ Galería</h4>
     <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
+    <h4>📺 El tele</h4>
+    <p><b>➕ → El tele</b>: buscás un video de YouTube (o pegás un enlace) y lo ven los dos <b>al mismo tiempo</b>, con el chat abajo. Cualquiera pausa, adelanta o cambia, y al otro le pasa lo mismo. Con <b>➕ Fila</b> arranca solo cuando termina el que están viendo, y con <b>🕐 Después</b> queda guardado para otro día. En los enlaces de YouTube del chat está <b>📺 Ver juntos</b>.</p>
+    <h4>🔗 Enlaces</h4>
+    <p>Pegá un TikTok, un YouTube o cualquier página: aparece con vista previa y se puede ver ahí mismo o abrir en su app.</p>
     <h4>🎮 Juegos</h4>
     <p>Tocá <b>➕</b> → <b>Jugar a algo</b>: <b>Ta-te-ti</b>, <b>4 en línea</b>, <b>Ahorcado</b> (si se equivoca, la rosa pierde pétalos), <b>Memotest</b> con stickers de Panda y Rosa, <b>Tutti frutti</b> (el primero que termina dice ¡Basta! y el otro tiene 60 segundos) y <b>Preguntas</b> para conocerse, que se revelan cuando responden los dos. Cada partida queda como tarjeta en el chat; se puede jugar aunque el otro conteste horas después. Al terminar aparece <b>Revancha</b>.</p>
     <h4>🎵 Música</h4>
