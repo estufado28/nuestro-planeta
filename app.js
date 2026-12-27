@@ -14,6 +14,8 @@ import * as EN from "./enlaces.js";
 import * as TL from "./tele.js";
 import * as NO from "./nosotros.js";
 import { ico, vestirSolo } from "./iconos.js";
+import * as RS from "./resumen.js";
+import { guardar, recuperar } from "./guardado.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
@@ -53,7 +55,7 @@ async function iniciar() {
   if (MV.introDeseada()) splash();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   aplicarTema(localStorage.getItem("np-tema") || temaDeHoy(null));
-  const { data: { session } } = await sb.auth.getSession();
+  const [{ data: { session } }] = await Promise.all([sb.auth.getSession(), recuperar()]);
   if (session) { await cargarPerfiles(); flujo(); }
   else pantallaElegir();
 }
@@ -208,7 +210,7 @@ async function pantallaChat() {
       <button class="icono" id="b-gal" aria-label="Galería">${ico("galeria")}</button>
       <button class="icono" id="b-menu" aria-label="Ajustes">⋮</button>
     </header>
-    <div class="tira" id="tira"><button id="cuenta" class="chip cuenta" hidden></button><button id="chip-tele" class="chip tele-chip" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner && localStorage.getItem("np-banner") !== banner ? `<button class="chip banner" id="b-banner">${esc(banner)}</button>` : ""}</div>
+    <div class="tira" id="tira"><button id="cuenta" class="chip cuenta" hidden></button><button id="chip-resumen" class="chip chip-resumen" hidden></button><button id="chip-tele" class="chip tele-chip" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner && localStorage.getItem("np-banner") !== banner ? `<button class="chip banner" id="b-banner">${esc(banner)}</button>` : ""}</div>
     <div id="aviso"></div>
     <main class="mensajes" id="lista"><button class="cargar-mas oculto" id="mas">Cargar mensajes anteriores</button></main>
     <div id="resp"></div>
@@ -222,6 +224,8 @@ async function pantallaChat() {
   $("#contador").onclick = pantallaLogros;
   $("#cuenta").onclick = () => G.hojaCuentas(ctxG(), pintarCuenta);
   $("#pregunta").onclick = abrirPregunta;
+  $("#chip-resumen").onclick = () => RS.abrirResumen(ctxG(), RS.mesAnterior());
+  pintarResumen();
   MV.observarReacciones($("#lista"));
   pintarPregunta();
   revisarRegalo(true);
@@ -575,12 +579,12 @@ function armarCompositor() {
     <input type="file" id="f-cam" accept="image/*" capture="environment" hidden>
   </div>`));
   const txt = $("#txt"), env = $("#b-env");
-  let ultimoAviso = 0;
+  let ultimoAviso = 0, ultimoBorrador = null;
   const ajustar = () => {
     txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight, 130) + "px";
     const hay = txt.value.trim().length > 0;
     comp.classList.toggle("con-texto", hay);
-    try { txt.value ? localStorage.setItem("np-borrador", txt.value) : localStorage.removeItem("np-borrador"); } catch (_) {}
+    if (txt.value !== ultimoBorrador) { ultimoBorrador = txt.value; guardar("np-borrador", txt.value); }
     if (env.dataset.modo !== String(hay)) { env.dataset.modo = String(hay); env.innerHTML = ico(hay ? "enviar" : "microfono"); } env.setAttribute("aria-label", hay ? "Enviar" : "Grabar audio");
   };
   txt.addEventListener("input", () => {
@@ -618,7 +622,7 @@ function armarCompositor() {
 // Lo que se escribe aparece al toque y queda guardado en el celu hasta que llega: si se corta internet, sale solo cuando vuelve
 const enVuelo = new Set();
 const leerPendientes = () => { try { return JSON.parse(localStorage.getItem("np-pendientes") || "[]").filter((f) => f.autor === yo?.id); } catch (_) { return []; } };
-const guardarPendientes = (l) => { try { localStorage.setItem("np-pendientes", JSON.stringify(l)); } catch (_) {} };
+const guardarPendientes = (l) => guardar("np-pendientes", JSON.stringify(l));
 function mostrarPendiente(f) {
   const m = { leido: null, borrado: false, meta: {}, editado: null, destacado: false, archivo: null, ...f, creado: f._t || new Date().toISOString(), _pend: "yendo" };
   delete m._t; msgs.set(m.id, m); agregarAlFinal(m);
@@ -981,6 +985,8 @@ async function pantallaLogros() {
   const r = calcular(est);
   const lg = $("#lg", el);
   const pet = petalosDe(r.diasHablados);
+  // el mes en curso se lo puede adelantar solo Nico, para revisarlo
+  const meses = [...new Set((est?.dias || []).map((d) => d.dia.slice(0, 7)))].filter((c) => c < RS.mesActual() || (c === RS.mesActual() && yo.usuario === "nico")).sort().reverse();
   lg.innerHTML = `
     <div class="planeta-cont">${planetaSVG(r, true)}
       <p class="sub">${pet ? `Su rosa tiene ${pet} pétalos abiertos${pet < 12 ? ". Cada 2 días compartidos se abren 2 más, hasta 12" : " y no se cierra más"}.` : "La rosa se abre el primer día que hablen los dos."} Cada día compartido suma una estrella${r.logros.filter((l) => l.ok).length >= 4 ? ", y la panda ya vive en el planeta" : ". Con 4 logros llega la panda"}.</p></div>
@@ -990,11 +996,13 @@ async function pantallaLogros() {
     </div>
     <p class="sub" style="margin:4px 6px 14px;font-size:.85rem">Cada día que los dos se escriben suma uno, y nunca se pierde. Tocá a los habitantes: cada uno te cuenta algo.</p>
     <button class="boton ci-boton" id="l-cielo">🌌 Ver nuestro cielo de momentos</button>
+    ${meses.length ? `<h4 class="hab-tit">Nuestros meses</h4><div class="meses">${meses.map((c) => `<button data-mes="${c}">${RS.nombreMes(c)}${c === RS.mesActual() ? " (vista previa, solo vos)" : ""}</button>`).join("")}</div>` : ""}
     <h4 class="hab-tit">Habitantes</h4>
     <p class="sub" style="margin:0 6px 10px;font-size:.85rem">Van llegando con los días en que hablan los dos (llevan ${r.diasHablados}). No se van nunca.</p>
     <div class="habitantes">${HABITANTES.map((x) => { const ok = r.diasHablados >= x.dias; return `<div class="hab-item ${ok ? "ok" : ""}" data-hab="${x.id}"><span>${!ok ? "❔" : x.id === "fanal" ? `<img src="sprites/rosa-2.webp" alt="">` : `<img src="sprites/${x.id}.webp" alt="">`}</span><b>${ok ? esc(x.n) : "¿Quién será?"}</b><small>${ok ? esc(x.d) : `Llega a los ${x.dias} días (faltan ${x.dias - r.diasHablados})`}</small></div>`; }).join("")}</div>
     <h4 class="hab-tit">Logros</h4>
     ${r.logros.map((l) => `<div class="logro ${l.ok ? "ok" : ""}"><span class="e">${l.ok ? l.e : "🔒"}</span><div class="info"><b>${esc(l.t)}</b><small>${esc(l.d)}</small>${l.ok ? "" : `<div class="barra"><i style="width:${Math.round((l.valor / l.meta) * 100)}%"></i></div>`}</div>${l.ok ? '<span class="chk">✓</span>' : `<small class="prog">${l.valor}/${l.meta}</small>`}</div>`).join("")}`;
+  lg.querySelectorAll("[data-mes]").forEach((b) => b.onclick = () => RS.abrirResumen(ctxG(), b.dataset.mes, { previa: b.dataset.mes === RS.mesActual() }));
   const contar = (id) => {
     const x = HISTORIAS[id]; if (!x) return;
     const n = el.querySelector(`.planeta-cont [data-h="${id}"]`), caja = el.querySelector(".planeta-cont");
@@ -1218,7 +1226,11 @@ function pintarCuenta() {
   const c = G.proximaCuenta();
   b.hidden = !c || new Date(c.fecha) - Date.now() > 31 * 864e5; b.textContent = G.textoCuenta(c);
 }
-setInterval(pintarCuenta, 60000);
+setInterval(() => { pintarCuenta(); pintarResumen(); }, 60000);
+function pintarResumen() {
+  const b = $("#chip-resumen"); if (!b || !yo) return;
+  b.hidden = !RS.hayNuevo(yo ? ctxG() : null); b.textContent = `Nuestro ${RS.nombreMes(RS.mesAnterior())} ya está`;
+}
 // cápsulas: refresca la cuenta de las cerradas y festeja cuando una se abre con el chat abierto
 setInterval(() => {
   if (!$("#lista")) return;
@@ -1377,6 +1389,8 @@ function pantallaManual() {
     <p><b>La carita de panda</b> abre los stickers: <b>Panda y Rosa</b> (con 4 paquetes: Clásicos, Comida, Juegos y Día a día), <b>Emojis</b> (salen dobles) y <b>Nuestros</b>, donde con ➕ hacen stickers con sus fotos. Mantené apretado uno de los suyos para sacarlo.</p>
     <h4>🌧️ Palabras mágicas</h4>
     <p>Algunas frases hacen llover cosas en la pantalla de los dos: <b>te amo / te quiero</b> → corazones · <b>buenas noches / a mimir</b> → estrellas · <b>te extraño</b> → pétalos · <b>feliz cumple / navidad / año</b> → confeti · <b>rosa / principito</b> → rosas · <b>panda</b> → pandas.</p>
+    <h4>💌 Nuestros meses</h4>
+    <p>El día 1 llega el resumen del mes que terminó: aparece arriba del chat y se pasa tocando. Después queda guardado en el planeta, en <b>Nuestros meses</b>.</p>
     <h4>🪐 Nuestro planeta y logros</h4>
     <p>Arriba, al lado del nombre, está su planetita con los días compartidos. <b>La rosa abre 2 pétalos cada 2 días compartidos</b> (hasta 12) y no se vuelve a cerrar. Cada día que hablan suma <b>una estrella</b>, y con 4 logros aparece <b>la panda</b>.</p>
     <p>Además le van llegando <b>habitantes</b> según los días en que hablaron los dos: dos volcanes (10), el zorro (20), la luna (30), un par de dados (40), un baobab (60), una pizza (80), el farol (100), el fanal de la rosa (120), un tablero (150) y una estrella fugaz (200). En Logros se ve quién ya llegó y cuánto falta para el próximo.</p>
