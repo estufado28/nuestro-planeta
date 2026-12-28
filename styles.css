@@ -1176,3 +1176,8 @@ body[data-cielo=noche] .planeta-btn{background:color-mix(in srgb,var(--resalta) 
 @keyframes rsEntra{from{opacity:0;translate:0 22px}}
 .mov-reducido .rs-pag>*{animation:none!important}
 .tira:has(.chip-resumen:not([hidden]))>:not(.chip-resumen):not(.tele-chip){display:none}
+
+/* mimos: abrazos arriba, el resto abajo */
+.mimos{grid-template-columns:repeat(6,1fr)}.mimos button{grid-column:span 2;padding:12px 4px}.mimos button.grande{grid-column:span 3}
+.mimos .grande .ico{width:112px;height:112px}.mimos button:not(.grande) .ico{width:60px;height:60px}
+.ab-dibujo.solo{width:118px;height:118px}.ab-dibujo.solo img{object-fit:contain}

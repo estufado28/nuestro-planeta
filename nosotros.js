@@ -2,34 +2,32 @@
 import { chispas } from "./movimiento.js";
 
 // ---------- Abrazo ----------
-export function hojaAbrazo(ctx) {
-  const otro = ctx.nombreOtro();
-  const el = ctx.hoja(`<h3>Un abrazo</h3><div class="ab-opciones">
-    <button data-a="pedir"><img src="sprites/panda.webp" alt=""><b>Necesito un abrazo</b><small>No hace falta explicar nada</small></button>
-    <button data-a="dar"><img src="sprites/rosa-2.webp" alt=""><b>Te abrazo</b><small>Le llega a ${ctx.esc(otro)} al instante</small></button></div>`);
-  el.querySelector('[data-a="pedir"]').onclick = () => { el.remove(); ctx.enviar({ tipo: "sticker", texto: "🤗 Necesito un abrazo", meta: { abrazo: { pide: true } } }, { aviso: "necesita un abrazo", fuerte: true }); };
-  el.querySelector('[data-a="dar"]').onclick = () => {
-    el.remove();
-    ctx.enviar({ tipo: "sticker", texto: "🤗 Te abrazo", meta: { abrazo: { dado: { por: ctx.yo.id, cuando: new Date().toISOString() } } } }, { aviso: "te dio un abrazo", fuerte: true });
-    animarAbrazo("Le diste un abrazo");
-  };
+// cada uno con lo suyo: Nico es el panda y Gianna la rosa
+const dibujo = (usuario, que) => `sprites/${usuario === "nico" ? "panda" : "rosa"}-${que}.webp`;
+export function pedirAbrazo(ctx) {
+  ctx.vibrar([20, 60, 20]); ctx.enviar({ tipo: "sticker", texto: "🤗 Necesito un abrazo", meta: { abrazo: { pide: true } } });
+}
+export function mandarAbrazo(ctx) {
+  ctx.enviar({ tipo: "sticker", texto: "🤗 Te abrazo", meta: { abrazo: { dado: { por: ctx.yo.id, cuando: new Date().toISOString() } } } });
+  animarAbrazo("Le diste un abrazo");
 }
 export function tarjetaAbrazoHTML(m, ctx) {
-  const a = m.meta.abrazo, mia = m.autor === ctx.yo.id, quien = ctx.esc(ctx.nombreDe(m.autor));
-  if (a.dado) return `<div class="ab-tarjeta"><div class="ab-dibujo"><img src="stickers/garabato/juntitos.webp" alt=""></div><b>${a.pide ? "Se abrazaron" : mia ? "Le diste un abrazo" : `${quien} te abrazó`}</b><button data-ab="ver">Verlo de nuevo</button></div>`;
-  return `<div class="ab-tarjeta"><div class="ab-dibujo chico"><img src="sprites/panda.webp" alt=""></div><b>${mia ? "Pediste un abrazo" : `${quien} necesita un abrazo`}</b>${mia ? `<small>Va a estar acá hasta que llegue</small>` : `<button class="si" data-ab="dar">Abrazar</button>`}</div>`;
+  const a = m.meta.abrazo, mia = m.autor === ctx.yo.id, quien = ctx.esc(ctx.nombreDe(m.autor)), u = ctx.usuarioDe(m.autor);
+  if (a.dado) return `<div class="ab-tarjeta">${a.pide ? `<div class="ab-dibujo"><img src="stickers/garabato/juntitos.webp" alt=""></div>` : `<div class="ab-dibujo solo"><img src="${dibujo(u, "abraza")}" alt=""></div>`}<b>${a.pide ? "Se abrazaron" : mia ? "Le diste un abrazo" : `${quien} te abrazó`}</b><button data-ab="ver">Verlo de nuevo</button></div>`;
+  return `<div class="ab-tarjeta"><div class="ab-dibujo solo"><img src="${dibujo(u, "pide")}" alt=""></div><b>${mia ? "Pediste un abrazo" : `${quien} necesita un abrazo`}</b>${mia ? `<small>Va a estar acá hasta que llegue</small>` : `<button class="si" data-ab="dar">Abrazar</button>`}</div>`;
+}
+// responde a un pedido: queda marcado en el mismo mensaje y la base le avisa al otro
+export async function darAbrazo(m, ctx) {
+  if (m.meta.abrazo.dado) { animarAbrazo("Ya se abrazaron"); return true; }
+  const meta = { ...m.meta, abrazo: { ...m.meta.abrazo, dado: { por: ctx.yo.id, cuando: new Date().toISOString() } } };
+  const { data, error } = await ctx.sb.from("mensajes").update({ meta }).eq("id", m.id).select().single();
+  if (error) { ctx.toast("No se pudo, probá de nuevo"); return false; }
+  ctx.actualizado(data); animarAbrazo("Se abrazaron"); return true;
 }
 export function activarAbrazo(b, m, ctx) {
   b.querySelector('[data-ab="ver"]')?.addEventListener("click", (e) => { e.stopPropagation(); animarAbrazo(); });
   const dar = b.querySelector('[data-ab="dar"]');
-  if (dar) dar.onclick = async (e) => {
-    e.stopPropagation(); dar.disabled = true;
-    const meta = { ...m.meta, abrazo: { ...m.meta.abrazo, dado: { por: ctx.yo.id, cuando: new Date().toISOString() } } };
-    const { data, error } = await ctx.sb.from("mensajes").update({ meta }).eq("id", m.id).select().single();
-    if (error) { dar.disabled = false; return ctx.toast("No se pudo, probá de nuevo"); }
-    ctx.actualizado(data); animarAbrazo("Se abrazaron");
-    ctx.sb.functions.invoke("notificar", { body: { aviso: "te dio un abrazo", fuerte: true } }).catch(() => {});
-  };
+  if (dar) dar.onclick = async (e) => { e.stopPropagation(); dar.disabled = true; if (!(await darAbrazo(m, ctx))) dar.disabled = false; };
 }
 // si el abrazo llegó mientras no estabas, se ve una sola vez al entrar
 export function revisarAbrazos(msgs, ctx) {

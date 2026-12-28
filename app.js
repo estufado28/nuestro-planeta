@@ -20,7 +20,9 @@ import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
 import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComando, recibirPropuesta, cuentaYAbrir } from "./musica.js";
 
-const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" } });
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" },
+  // la "última vez" tiene que llegar aunque la app se esté cerrando
+  global: { fetch: (u, o) => fetch(u, String(u).includes("/rpc/latir") ? { ...o, keepalive: true } : o) } });
 const app = document.getElementById("app");
 const $ = (s, el = document) => el.querySelector(s);
 const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -41,7 +43,7 @@ const msgs = new Map();          // id -> mensaje
 const reacs = new Map();         // id mensaje -> Map(usuario -> emoji)
 const urls = new Map();          // path -> Promise<url>
 let canal = null, respondiendoA = null, hayMasViejos = true, cargandoViejos = false;
-let otroOnline = false, otroEscribiendo = 0;
+let otroOnline = false, otroEscribiendo = 0, otroLate = false;
 
 function toast(t, ms = 2400) {
   const el = $("#toast"); el.textContent = t; el.classList.add("ver");
@@ -234,13 +236,16 @@ async function pantallaChat() {
   pintarAvatar();
   armarCompositor();
   actualizarEstado();
-  avisoPush();
+  avisoPush(); limpiarAvisos(); marcarUltimaVez();
   msgs.clear(); reacs.clear(); hayMasViejos = true;
   await cargarMensajes();
   TL.iniciar({ ...ctxG(), canal: () => canal, otroOnline: () => otroOnline, presencia, alAbrir: () => abajo(true) }).catch(() => {});
   conectarTiempoReal();
   actualizarContador();
   reintentarPendientes();
+  // entró tocando "Dar un abrazo" en el aviso
+  const pedido = new URLSearchParams(location.search).get("abrazar");
+  if (pedido) { history.replaceState(null, "", location.pathname); responderAbrazo(pedido); }
   setTimeout(() => NO.revisarAbrazos(msgs.values(), ctxG()), document.getElementById("splash") ? 3200 : 700);
   pintarFondo();
   recuerdo();
@@ -640,14 +645,15 @@ async function despachar(f) {
   guardarPendientes(leerPendientes().filter((x) => x.id !== f.id));
   msgs.set(data.id, data); refrescarNodo(data.id);
   contadorPronto();
-  sb.functions.invoke("notificar", { body: { mensaje_id: data.id } }).catch(() => {});
   return data;
 }
 async function reintentarPendientes() { if (yo && $("#lista")) for (const f of leerPendientes()) { if (!msgs.has(f.id)) mostrarPendiente(f); await despachar(f); } }
 addEventListener("online", () => { reintentarPendientes(); if (yo && $("#lista")) sincronizar(); });
 setInterval(() => { if (yo && !document.hidden && leerPendientes().length) reintentarPendientes(); }, 15000);
 
-async function enviar(datos, { aviso, fuerte } = {}) {
+// el aviso al otro celu lo manda la base cuando el mensaje queda guardado
+async function enviar(datos, { aviso } = {}) {
+  if (aviso) datos = { ...datos, meta: { ...(datos.meta || {}), aviso } };
   const fila = { ...datos, autor: yo.id, responde_a: respondiendoA?.id || null };
   if (respondiendoA) { respondiendoA = null; $("#resp").innerHTML = ""; }
   if (datos.tipo === "texto") {
@@ -660,7 +666,6 @@ async function enviar(datos, { aviso, fuerte } = {}) {
   if (error) { toast("No se pudo enviar 😕"); return null; }
   if (!msgs.has(data.id)) { msgs.set(data.id, data); agregarAlFinal(data); }
   contadorPronto();
-  sb.functions.invoke("notificar", { body: aviso ? { aviso, fuerte: !!fuerte } : { mensaje_id: data.id } }).catch(() => {});
   return data;
 }
 
@@ -863,11 +868,12 @@ function conectarTiempoReal() {
       if (!n?.id) return;
       const i = perfiles.findIndex((p) => p.id === n.id);
       i >= 0 ? (perfiles[i] = n) : perfiles.push(n);
-      if (n.id !== yo.id) { otro = n; actualizarEstado(); pintarAvatar(); } else { yo = n; pintarFondo(); }
+      if (n.id !== yo.id) { const foto = n.foto !== otro?.foto; otro = n; actualizarEstado(); if (foto) pintarAvatar(); } else { const fondo = n.fondo !== yo.fondo; yo = n; if (fondo) pintarFondo(); }
     })
     .on("presence", { event: "sync" }, () => {
       const st = canal.presenceState();
-      otroOnline = Object.keys(st).some((k) => k !== yo.usuario);
+      const suyo = Object.entries(st).find(([k]) => k !== yo.usuario)?.[1];
+      otroOnline = !!suyo; otroLate = !!suyo?.some((x) => x.late);
       actualizarEstado();
       TL.presencia(Object.entries(st).some(([k, v]) => k !== yo.usuario && v.some((x) => x.tele)));
     })
@@ -893,17 +899,19 @@ function conectarTiempoReal() {
     .subscribe(async (s) => { if (s !== "SUBSCRIBED") return; await presencia(); if (canal._ya) sincronizar(); canal._ya = true; });
 }
 
-function presencia() { if (!document.hidden) return canal?.track({ desde: Date.now(), tele: TL.mirando() }); }
+function presencia() { if (!document.hidden) return canal?.track({ desde: Date.now(), late: true, tele: TL.mirando() }); }
 function actualizarEstado() {
   const el = $("#estado"); if (!el) return;
-  $("#av")?.classList.toggle("online", otroOnline);
+  // "en línea" necesita señales de vida recientes: si le mataron la app o se quedó sin internet, deja de figurar
+  const conectado = otroOnline && (!otroLate || !otro?.ultima_vez || ahoraReal() - new Date(otro.ultima_vez) < 70000);
+  $("#av")?.classList.toggle("online", conectado);
   el.classList.remove("escribiendo");
   if (!otro) { el.textContent = yo.usuario === "nico" ? "Esperando que Gianna entre por primera vez ✨" : "Esperando a Nico ✨"; return; }
   if (Date.now() - otroEscribiendo < 3000) { el.textContent = "escribiendo…"; el.classList.add("escribiendo"); return; }
-  if (otroOnline) { el.textContent = "en línea"; return; }
+  if (conectado) { el.textContent = "en línea"; return; }
   if (otro.ultima_vez) {
-    const d = new Date(otro.ultima_vez), hoy = diaClave(new Date()) === diaClave(d);
-    el.textContent = `últ. vez ${hoy ? "hoy" : d.toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: TZ })} a las ${horaDe(d)}`;
+    const d = new Date(otro.ultima_vez), dia = diaClave(d), hoy = diaClave(ahoraReal()) === dia, ayer = diaClave(ahoraReal() - 864e5) === dia;
+    el.textContent = `últ. vez ${hoy ? "hoy" : ayer ? "ayer" : d.toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: TZ })} a las ${horaDe(d)}`;
   } else el.textContent = "";
 }
 
@@ -913,16 +921,32 @@ async function marcarLeidos() {
   if (!pendientes.length) return;
   const ahora = new Date().toISOString();
   pendientes.forEach((m) => (m.leido = ahora));
-  await sb.from("mensajes").update({ leido: ahora }).eq("autor", otro.id).is("leido", null);
+  const { error } = await sb.from("mensajes").update({ leido: ahora }).eq("autor", otro.id).is("leido", null).then((x) => x, (e) => ({ error: e }));
+  if (error) pendientes.forEach((m) => (m.leido = null)); // se reintenta con el próximo mensaje o al volver a entrar
 }
 
-async function marcarUltimaVez() { if (yo) await sb.from("perfiles").update({ ultima_vez: new Date().toISOString() }).eq("id", yo.id); }
+// La hora la pone el servidor: el reloj de cada celu puede estar corrido
+let desfaseHora = 0;
+async function marcarUltimaVez() {
+  if (!yo) return;
+  const t0 = Date.now(), { data } = await sb.rpc("latir").then((x) => x, () => ({})), t = +new Date(typeof data === "string" ? data : NaN);
+  if (t) desfaseHora = t - (t0 + Date.now()) / 2;
+}
+const ahoraReal = () => Date.now() + desfaseHora;
 document.addEventListener("visibilitychange", async () => {
   if (!yo || !$("#lista")) return;
   if (document.hidden) { marcarUltimaVez(); canal?.untrack(); }
-  else { presencia(); await sincronizar(); marcarLeidos(); }
+  else { limpiarAvisos(); marcarUltimaVez(); presencia(); await Promise.all([sincronizar(), refrescarOtro()]); marcarLeidos(); }
 });
-setInterval(() => { if (!document.hidden) marcarUltimaVez(); }, 60000);
+setInterval(() => { if (!document.hidden && $("#lista")) marcarUltimaVez(); }, 25000);
+setInterval(() => { if (!document.hidden && $("#lista")) actualizarEstado(); }, 10000);
+async function refrescarOtro() {
+  if (!otro) return;
+  const { data } = await sb.from("perfiles").select("ultima_vez").eq("id", otro.id).maybeSingle();
+  if (data?.ultima_vez) { otro.ultima_vez = data.ultima_vez; actualizarEstado(); }
+}
+// al entrar ya no hacen falta los avisos que quedaron en la barra del celu
+function limpiarAvisos() { navigator.serviceWorker?.getRegistration().then((r) => r?.getNotifications?.()).then((l) => l?.forEach((n) => n.close())).catch(() => {}); }
 setInterval(() => { if (yo && $("#lista")) aplicarTema(temaActual()); }, 10 * 60000);
 
 let sincronizando = false;
@@ -1068,7 +1092,7 @@ function ctxJuegos() {
     nombre: (id) => (id === yo.id ? NOMBRE[yo.usuario] : nombreDe(id) || (otro ? NOMBRE[otro.usuario] : "")),
     ficha: (id) => AVATAR[perfiles.find((p) => p.id === id)?.usuario] || "⭐",
     enviar, alActualizar: alActualizarPartida, alCerrar: () => { juegoAbierto = null; },
-    avisar: (texto, fuerte) => { if (texto && !otroOnline) sb.functions.invoke("notificar", { body: { aviso: texto, fuerte } }).catch(() => {}); },
+    avisar: (texto, fuerte) => { if (texto) sb.functions.invoke("notificar", { body: { aviso: texto, fuerte } }).catch(() => {}); },
     todosLosStickers: async () => {
       const packs = await listaPaquetes(); const todos = [];
       for (const pk of packs) (await paquete(pk.id)).forEach((st) => todos.push(`stickers/${pk.id}/${st.id}.webp`));
@@ -1104,11 +1128,12 @@ const MAS = `<svg class="ico-mas" viewBox="0 0 24 24" aria-hidden="true"><path d
 function hojaMimos() {
   const esNico = yo.usuario === "nico";
   const el = hoja(`<h3>Mimos</h3><div class="mimos">
+    <button data-m="pedir" class="grande"><img class="ico" src="sprites/${esNico ? "panda" : "rosa"}-pide.webp" alt=""><b>Pedir un abrazo</b></button>
+    <button data-m="abrazar" class="grande"><img class="ico" src="sprites/${esNico ? "panda" : "rosa"}-abraza.webp" alt=""><b>Dar un abrazo</b></button>
     <button data-m="besos">${ico("beso")}<b>Dos besos</b></button>
     <button data-m="latido">${ico("latido")}<b>Latido</b></button>
-    <button data-m="zumbido"><img class="ico" src="sprites/${esNico ? "panda-salto" : "rosa-sacude"}.webp" alt=""><b>${esNico ? "Pisotón" : "Sacudón"}</b></button>
-    <button data-m="abrazo"><span class="ico mi-abrazo"><img src="stickers/garabato/juntitos.webp" alt=""></span><b>Abrazo</b></button></div>`);
-  const hacer = { besos: () => { vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); }, latido: mandarLatido, zumbido: mandarZumbido, abrazo: () => NO.hojaAbrazo(ctxG()) };
+    <button data-m="zumbido"><img class="ico" src="sprites/${esNico ? "panda-salto" : "rosa-sacude"}.webp" alt=""><b>${esNico ? "Pisotón" : "Sacudón"}</b></button></div>`);
+  const hacer = { besos: () => { vibrar([20, 60, 20]); enviar({ tipo: "sticker", texto: "💋💋" }); }, latido: mandarLatido, zumbido: mandarZumbido, pedir: () => NO.pedirAbrazo(ctxG()), abrazar: () => NO.mandarAbrazo(ctxG()) };
   el.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { el.remove(); hacer[b.dataset.m](); });
 }
 function hojaMas() {
@@ -1146,7 +1171,7 @@ function mandarZumbido() {
   const tipo = yo.usuario === "nico" ? "panda" : "rosa";
   efectoZumbido(tipo, tipo === "panda" ? "¡Pisotón enviado!" : "¡Sacudón enviado!");
   canal?.send({ type: "broadcast", event: "zumbido", payload: { tipo } });
-  if (!otroOnline) sb.functions.invoke("notificar", { body: { aviso: `te mandó un ${tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`, fuerte: true } }).catch(() => {});
+  sb.functions.invoke("notificar", { body: { aviso: `te mandó un ${tipo === "panda" ? "pisotón de panda" : "sacudón de rosa"}`, fuerte: true } }).catch(() => {});
 }
 
 // ================= Regalo de cumpleaños =================
@@ -1253,6 +1278,12 @@ function ctxMusica() {
   };
 }
 
+async function responderAbrazo(id) {
+  const m = msgs.get(id) || (await sb.from("mensajes").select("*").eq("id", id).maybeSingle()).data;
+  if (m && !m.borrado && m.autor !== yo.id && m.meta?.abrazo) NO.darAbrazo(m, ctxG());
+}
+navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.abrazar && yo && $("#lista")) responderAbrazo(e.data.abrazar); });
+
 // ================= Latido =================
 let ultimoLatido = 0;
 function mandarLatido() {
@@ -1260,7 +1291,7 @@ function mandarLatido() {
   ultimoLatido = Date.now();
   latidoGrande("Le mandaste un latido");
   canal?.send({ type: "broadcast", event: "latido", payload: {} });
-  if (!otroOnline) sb.functions.invoke("notificar", { body: { latido: true } }).catch(() => {});
+  sb.functions.invoke("notificar", { body: { latido: true } }).catch(() => {});
 }
 
 // ================= Fondo del chat =================
@@ -1344,7 +1375,7 @@ function pantallaManual() {
     <h4>🖼️ Galería</h4>
     <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
     <h4>🤗 Abrazos y vales</h4>
-    <p><b>Mimos</b>: mantené apretada la boquita (o ➕ → Mimos) y elegí dos besos, un latido, un abrazo o un ${yo.usuario === "nico" ? "pisotón" : "sacudón"}. El abrazo también se puede pedir, sin explicar nada. Un toque corto en la boquita manda los dos besos directo. <b>➕ → Vales</b>: regalan mimos para usar cuando quieran, sin vencimiento.</p>
+    <p><b>Mimos</b>: mantené apretada la boquita (o ➕ → Mimos) y elegí: pedir un abrazo sin explicar nada, dar uno, dos besos, un latido o un ${yo.usuario === "nico" ? "pisotón" : "sacudón"}. Cuando alguien pide un abrazo, al otro le llega un aviso especial con el dibujo y un botón para dárselo. Un toque corto en la boquita manda los dos besos directo. <b>➕ → Vales</b>: regalan mimos para usar cuando quieran, sin vencimiento.</p>
     <h4>🔎 Buscar</h4>
     <p><b>➕ → Buscar</b> encuentra cualquier mensaje. Tocalo para ver qué se decían en ese momento.</p>
     <h4>📺 El tele</h4>
@@ -1467,7 +1498,10 @@ async function suscribirPush(silencioso) {
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aUint8(VAPID_PUBLIC) });
     const j = sub.toJSON();
-    await sb.from("suscripciones_push").delete().eq("endpoint", j.endpoint);
+    // si ya está guardada no se toca, así nunca queda un rato sin avisos
+    const { data: ya } = await sb.from("suscripciones_push").select("p256dh,auth").eq("endpoint", j.endpoint).maybeSingle();
+    if (ya?.p256dh === j.keys.p256dh && ya?.auth === j.keys.auth) { if (!silencioso) toast("Avisos activados 🔔"); return; }
+    if (ya) await sb.from("suscripciones_push").delete().eq("endpoint", j.endpoint);
     await sb.from("suscripciones_push").insert({ endpoint: j.endpoint, usuario: yo.id, p256dh: j.keys.p256dh, auth: j.keys.auth });
     if (!silencioso) toast("Avisos activados 🔔");
   } catch (e) { if (!silencioso) toast("No se pudieron activar los avisos"); }
