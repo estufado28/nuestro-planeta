@@ -16,6 +16,7 @@ import * as NO from "./nosotros.js";
 import { ico, vestirSolo } from "./iconos.js";
 import * as RS from "./resumen.js";
 import * as LL from "./llamada.js";
+import { abrirAnio, plantadoHTML } from "./anio.js";
 import { guardar, recuperar } from "./guardado.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
@@ -1020,6 +1021,8 @@ async function pantallaLogros() {
   const pet = petalosDe(r.diasHablados);
   // el mes en curso se lo puede adelantar solo Nico, para revisarlo
   const meses = [...new Set((est?.dias || []).map((d) => d.dia.slice(0, 7)))].filter((c) => c < RS.mesActual() || (c === RS.mesActual() && yo.usuario === "nico")).sort().reverse();
+  // los planes del regalo de año nuevo quedan en el planeta cuando ella ya lo abrió
+  const cielo27 = [...regalosMios, ...regalosArmados].find((g) => g.tipo === "anio" && g.visto);
   lg.innerHTML = `
     <div class="planeta-cont">${planetaSVG(r, true)}
       <p class="sub">${pet ? `Su rosa tiene ${pet} pétalos abiertos${pet < 12 ? ". Cada 2 días compartidos se abren 2 más, hasta 12" : " y no se cierra más"}.` : "La rosa se abre el primer día que hablen los dos."} Cada día compartido suma una estrella${r.logros.filter((l) => l.ok).length >= 4 ? ", y la panda ya vive en el planeta" : ". Con 4 logros llega la panda"}.</p></div>
@@ -1030,12 +1033,14 @@ async function pantallaLogros() {
     <p class="sub" style="margin:4px 6px 14px;font-size:.85rem">Cada día que los dos se escriben suma uno, y nunca se pierde. Tocá a los habitantes: cada uno te cuenta algo.</p>
     <button class="boton ci-boton" id="l-cielo">🌌 Ver nuestro cielo de momentos</button>
     ${meses.length ? `<h4 class="hab-tit">Nuestros meses</h4><div class="meses">${meses.map((c) => `<button data-mes="${c}">${RS.nombreMes(c)}${c === RS.mesActual() ? " (vista previa, solo vos)" : ""}</button>`).join("")}</div>` : ""}
+    ${plantadoHTML(cielo27, ctxG())}
     <h4 class="hab-tit">Habitantes</h4>
     <p class="sub" style="margin:0 6px 10px;font-size:.85rem">Van llegando con los días en que hablan los dos (llevan ${r.diasHablados}). No se van nunca.</p>
     <div class="habitantes">${HABITANTES.map((x) => { const ok = r.diasHablados >= x.dias; return `<div class="hab-item ${ok ? "ok" : ""}" data-hab="${x.id}"><span>${!ok ? "❔" : x.id === "fanal" ? `<img src="sprites/rosa-2.webp" alt="">` : `<img src="sprites/${x.id}.webp" alt="">`}</span><b>${ok ? esc(x.n) : "¿Quién será?"}</b><small>${ok ? esc(x.d) : `Llega a los ${x.dias} días (faltan ${x.dias - r.diasHablados})`}</small></div>`; }).join("")}</div>
     <h4 class="hab-tit">Logros</h4>
     ${r.logros.map((l) => `<div class="logro ${l.ok ? "ok" : ""}"><span class="e">${l.ok ? l.e : "🔒"}</span><div class="info"><b>${esc(l.t)}</b><small>${esc(l.d)}</small>${l.ok ? "" : `<div class="barra"><i style="width:${Math.round((l.valor / l.meta) * 100)}%"></i></div>`}</div>${l.ok ? '<span class="chk">✓</span>' : `<small class="prog">${l.valor}/${l.meta}</small>`}</div>`).join("")}`;
   lg.querySelectorAll("[data-mes]").forEach((b) => b.onclick = () => RS.abrirResumen(ctxG(), b.dataset.mes, { previa: b.dataset.mes === RS.mesActual() }));
+  lg.querySelectorAll("[data-des]").forEach((b) => b.onclick = () => { const d = cielo27.contenido.deseos[b.dataset.des]; hoja(`<h3>${esc(d.titulo)}</h3><p style="margin:0 4px 14px;font-size:1.1rem;line-height:1.5">${esc(d.texto)}</p>`); });
   const contar = (id) => {
     const x = HISTORIAS[id]; if (!x) return;
     const n = el.querySelector(`.planeta-cont [data-h="${id}"]`), caja = el.querySelector(".planeta-cont");
@@ -1185,19 +1190,23 @@ function mandarZumbido() {
 }
 
 // ================= Regalo de cumpleaños =================
-let regaloMio = null, regaloArmado = null, buscandoRegalo = 0;
+let regalosMios = [], regalosArmados = [];
+const abrirRegaloDe = (g, op) => (g.tipo === "anio" ? abrirAnio : RG.abrirRegalo)(ctxG(), g, op);
+const nombreRegalo = (g) => (g.tipo === "anio" ? `Primer cielo del ${g.contenido?.anio || 2027}` : "Rosa de cumpleaños");
 async function revisarRegalo(abrirSiNuevo) {
   try {
-    regaloMio = await RG.buscarRegalo(ctxG());
-    if (yo.usuario === "nico") regaloArmado = await RG.regaloQueArme(ctxG());
+    regalosMios = await RG.buscarRegalos(ctxG());
+    if (yo.usuario === "nico") regalosArmados = await RG.regalosQueArme(ctxG());
   } catch (_) { return; }
-  if (regaloMio && !regaloMio.visto && abrirSiNuevo && !document.querySelector(".regalo")) {
+  const nuevo = regalosMios.find((g) => !g.visto);
+  if (nuevo && abrirSiNuevo && !document.querySelector(".regalo, .llamada")) {
     // esperar a que termine la entrada con la rosa
-    setTimeout(() => { if (!document.querySelector(".regalo")) RG.abrirRegalo(ctxG(), regaloMio); }, document.getElementById("splash") ? 2400 : 400);
+    setTimeout(() => { if (!document.querySelector(".regalo, .llamada")) abrirRegaloDe(nuevo); }, document.getElementById("splash") ? 2400 : 400);
   }
 }
 // si la app está abierta a la medianoche, el regalo aparece solo
-setInterval(() => { if ($("#lista") && (!regaloMio || !regaloMio.visto) && yo?.usuario !== "nico") revisarRegalo(true); }, 30000);
+setInterval(() => { if ($("#lista") && yo?.usuario !== "nico" && !document.hidden && new Date().getMinutes() < 5) revisarRegalo(true); }, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && yo && yo.usuario !== "nico" && $("#lista")) revisarRegalo(true); });
 
 // ================= Cielo, pregunta del día y animaciones =================
 let hojaPreguntaAbierta = null;
@@ -1678,8 +1687,8 @@ function hojaMenu() {
   const g = perfiles.find((p) => p.usuario === "gianna");
   const el = hoja(`<h3>Ajustes</h3><div class="opciones">
     <button data-a="foto">📷 Cambiar mi foto de perfil</button>
-    ${regaloMio ? `<button data-a="regalo">🎁 Tu regalo de cumpleaños</button>` : ""}
-    ${regaloArmado ? `<button data-a="regalo-previa">🎁 Vista previa del regalo de ${esc(NOMBRE[otro?.usuario] || "Gianna")}</button>` : ""}
+    ${regalosMios.map((g, i) => `<button data-a="regalo" data-n="${i}">🎁 Tu regalo: ${esc(nombreRegalo(g))}</button>`).join("")}
+    ${regalosArmados.map((g, i) => `<button data-a="regalo-previa" data-n="${i}">🎁 Vista previa: ${esc(nombreRegalo(g))}</button>`).join("")}
     <button data-a="fondo">🖼️ Fondo del chat</button>
     <button data-a="movimiento">🎬 Animaciones y efectos</button>
     <button data-a="manual">📖 Cómo se usa</button>
@@ -1699,8 +1708,8 @@ function hojaMenu() {
     if (a === "destacados") G.pantallaDestacados(ctxG());
     if (a === "listas") G.abrirListas(ctxG());
     if (a === "cielo") CI.pantallaCielo(ctxCielo());
-    if (a === "regalo" && regaloMio) RG.abrirRegalo(ctxG(), regaloMio);
-    if (a === "regalo-previa" && regaloArmado) RG.abrirRegalo(ctxG(), regaloArmado, { vistaPrevia: true });
+    if (a === "regalo") abrirRegaloDe(regalosMios[b.dataset.n]);
+    if (a === "regalo-previa") abrirRegaloDe(regalosArmados[b.dataset.n], { vistaPrevia: true });
     if (a === "pregunta") abrirPregunta();
     if (a === "movimiento") hojaMovimiento();
     if (a === "manual") pantallaManual();

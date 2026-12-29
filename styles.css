@@ -1215,3 +1215,42 @@ body[data-cielo=noche] .planeta-btn{background:color-mix(in srgb,var(--resalta) 
 .ll-tarjeta svg{width:40px;height:40px;padding:9px;border-radius:50%;background:#17804A;color:#fff;flex:none}.ll-tarjeta.perdida svg{background:#C41F35}
 .mov-reducido .llamada *{animation:none!important}
 @media (max-height:560px){.ll-caras{height:auto}.ll-cara:first-child{width:110px;height:110px}.ll-cara:last-child{width:60px;height:60px;margin-left:-24px}.llamada h2{font-size:2rem;margin-top:8px}.llamada{padding-top:16px}}
+
+/* ================= Regalo de año nuevo ================= */
+.anio{background:linear-gradient(#0B0A2A,#24134A 58%,#4A1D58);overflow:hidden;color:#fff;padding:0}
+.anio canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.an-amanecer{position:absolute;inset:0;background:linear-gradient(#5C6FC9,#F29BB2 46%,#FFD08A 74%);opacity:0;transition:opacity 3.2s ease-in}
+.anio[data-etapa=amanece] .an-amanecer{opacity:1}.anio[data-etapa=amanece] .rg-estrellas{opacity:0;transition:opacity 2s}
+.an-planeta{--d:min(118vw,520px,86vh);position:absolute;left:50%;bottom:calc(var(--d) * -.62);width:var(--d);height:var(--d);margin-left:calc(var(--d) / -2);z-index:2}
+.an-bola{width:100%;height:100%;object-fit:contain;display:block}
+.an-cosa,.an-juntos{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--a,0deg)) translateY(calc(var(--d) * -.462))}
+.an-cosa img,.an-juntos img{position:absolute;bottom:calc(var(--d) * -.02);left:calc(var(--d) * -.066);width:calc(var(--d) * .132);height:calc(var(--d) * .132);object-fit:contain;object-position:50% 100%;max-width:none;transform-origin:50% 100%;transform:scale(0)}
+.an-cosa.ok img{transform:none;animation:anPlanta .8s cubic-bezier(.2,1.7,.4,1) both}.an-cosa.quieta img{animation:none}
+@keyframes anPlanta{from{transform:translateY(-34vh) scale(.3)}45%{transform:translateY(0) scale(1.15,.8)}to{transform:none}}
+.an-juntos{z-index:2}.an-juntos img{width:calc(var(--d) * .23);height:calc(var(--d) * .23);left:calc(var(--d) * -.115);transition:transform .8s .9s cubic-bezier(.2,1.5,.4,1)}
+.anio[data-etapa=amanece] .an-juntos img{transform:none}
+.an-sol{position:absolute;left:50%;bottom:4vh;width:min(46vw,210px);margin-left:calc(min(46vw,210px) / -2);transform:translateY(70vh);transition:transform 3.6s cubic-bezier(.2,.7,.3,1);z-index:1}
+.anio[data-etapa=amanece] .an-sol{transform:translateY(-19vh)}
+.an-cielo{position:absolute;inset:0;z-index:4;display:none}.anio[data-etapa=cielo] .an-cielo{display:block}
+.an-estrella{position:absolute;width:66px;height:66px;margin:-33px;display:grid;place-items:center;transition:transform .35s,opacity .3s}
+.an-estrella svg{width:44px;height:44px;fill:var(--c);stroke:#fff;stroke-width:2.5;stroke-linejoin:round;filter:drop-shadow(0 0 12px var(--c));animation:anLate 1.9s var(--t) ease-in-out infinite}
+@keyframes anLate{50%{transform:scale(1.18) rotate(8deg)}}
+.an-estrella.elegida{transform:scale(1.5)}.an-estrella.ida{opacity:0;pointer-events:none;transform:scale(0)}
+.an-cuenta{position:absolute;inset:0 0 34vh;margin:0;display:grid;place-items:center;font-size:min(52vw,240px);font-weight:900;letter-spacing:-.05em;z-index:3;pointer-events:none;line-height:1}
+.an-cuenta.anio-n{font-size:min(34vw,170px);color:#FFD23F}.an-cuenta.late{animation:anCuenta .85s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes anCuenta{from{transform:scale(2.1);opacity:0}}
+.an-texto{position:absolute;left:0;right:0;bottom:calc(var(--an-b,33vh) + env(safe-area-inset-bottom));padding:0 22px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;z-index:5;opacity:0;pointer-events:none}
+.an-texto.entra{opacity:1;animation:pantallaEntra .5s both}.an-texto :is(button,textarea){pointer-events:auto}
+.an-texto h2{font-family:"Gaegu ABC","Mali",cursive;font-size:2.2rem;line-height:1.12;margin:0;text-wrap:balance;max-width:11em}
+.an-texto p{margin:0;font-size:1.08rem;line-height:1.45;font-weight:600;max-width:20em;text-wrap:balance}.an-texto small{opacity:.85;font-weight:700;font-size:.92rem}
+.an-carta{background:#FFFDF7;color:#141414;border:2px solid #141414;border-radius:22px;padding:14px 20px 16px;max-width:350px}.an-carta b{font-family:"Gaegu ABC","Mali",cursive;font-size:1.65rem;display:block;line-height:1.2;margin-bottom:3px}
+.anio .boton{background:#FFD23F;color:#141414;min-width:220px}.anio .g-link{color:#fff;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.anio textarea{width:min(100%,340px);background:#fff;color:#141414;text-align:left}
+.anio[data-etapa=deseo] .an-texto{--an-b:40vh}
+.an-farol{position:absolute;left:50%;bottom:32vh;width:110px;margin-left:-55px;opacity:0;z-index:4}
+.anio[data-etapa=farol] .an-farol{animation:anFarol 3.6s ease-in both}
+@keyframes anFarol{0%{opacity:0;transform:scale(.3)}16%{opacity:1;transform:none}40%{transform:translate(-14px,-16vh) rotate(-5deg)}70%{opacity:1;transform:translate(16px,-44vh) rotate(5deg) scale(.8)}100%{opacity:0;transform:translate(0,-84vh) scale(.4)}}
+.anio[data-etapa=amanece] .an-texto{bottom:auto;top:calc(72px + env(safe-area-inset-top));color:#141414}.anio[data-etapa=amanece] .an-texto h2{font-size:1.95rem;max-width:13em}.anio[data-etapa=amanece] .g-link,.anio[data-etapa=amanece] .rg-x{color:#141414;border-color:rgba(20,20,20,.5)}
+.an-firma{font-family:"Gaegu ABC","Mali",cursive;font-size:1.5rem!important}
+.an-plantado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 4px 16px}.an-plantado button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:18px;background:color-mix(in srgb,var(--tinta) 5%,var(--papel));color:var(--texto);font-size:.88rem;line-height:1.2}.an-plantado img{width:64px;height:64px;object-fit:contain}
+@media (max-height:560px){.anio[data-etapa=deseo] .an-texto{bottom:auto;top:56px}.anio[data-etapa=deseo] .an-texto h2{font-size:1.6rem}}

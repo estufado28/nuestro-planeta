@@ -25,15 +25,17 @@ function armar(ctx, entrada, salida, modo, [bg, br], alFallar) {
 
 // ¿Este equipo puede con el filtro fuerte? Se mide una vez y se recuerda
 export async function medirEquipo() {
-  try { const g = Number(localStorage.getItem("np-voz-vel")); if (g) return g; } catch (_) {}
+  try { const g = Number(localStorage.getItem("np-voz-vel2")); if (g) return g; } catch (_) {}
   try {
-    const seg = 2, ctx = new OfflineAudioContext(1, 48000 * seg, 48000), [b] = await Promise.all([bajar(), preparar(ctx)]);
+    const seg = 5, ctx = new OfflineAudioContext(1, 48000 * seg, 48000), [b] = await Promise.all([bajar(), preparar(ctx)]);
     const buf = ctx.createBuffer(1, 48000 * seg, 48000), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() - .5) * .2;
     const f = new AudioBufferSourceNode(ctx, { buffer: buf }); armar(ctx, f, ctx.destination, "maximo", b, () => {});
     f.start(); await new Promise((r) => setTimeout(r, 400));
-    const t = performance.now(); await ctx.startRendering();
-    const v = Math.round((seg * 1000 / (performance.now() - t)) * 10) / 10;
-    try { localStorage.setItem("np-voz-vel", v); } catch (_) {}
+    // el arranque es lento y no cuenta: se mide desde el segundo 2
+    let t = 0; ctx.suspend(2).then(() => { t = performance.now(); ctx.resume(); });
+    await ctx.startRendering();
+    const v = Math.round(((seg - 2) * 1000 / (performance.now() - t)) * 10) / 10;
+    try { localStorage.setItem("np-voz-vel2", v); } catch (_) {}
     return v;
   } catch (_) { return 0; }
 }
@@ -56,7 +58,7 @@ export async function abrirMicrofono({ alCambiarModo } = {}) {
     let quiere = modo, b = null;
     if (quiere !== "no") {
       try { [b] = await Promise.all([bajar(), conectar._p ||= preparar(ctx)]); } catch (_) { conectar._p = null; quiere = "no"; }
-      if (quiere === "maximo") { const v = await medirEquipo(); if (v && v < 4) quiere = "suave"; }
+      if (quiere === "maximo") { const v = await medirEquipo(); if (v && v < 3) quiere = "suave"; }
     }
     if (t !== turno || cerrado) return;
     soltar(); fuente?.disconnect();

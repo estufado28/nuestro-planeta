@@ -47,14 +47,9 @@ function reproductor(el, id) {
   return { tocar };
 }
 
-export async function buscarRegalo(ctx) {
-  const { data } = await ctx.sb.from("regalos").select("*").eq("para", ctx.yo.id).order("creado", { ascending: false }).limit(1);
-  return data?.[0] || null;
-}
-export async function regaloQueArme(ctx) {
-  const { data } = await ctx.sb.from("regalos").select("*").eq("de", ctx.yo.id).order("creado", { ascending: false }).limit(1);
-  return data?.[0] || null;
-}
+const traer = async (ctx, campo) => (await ctx.sb.from("regalos").select("*").eq(campo, ctx.yo.id).order("creado", { ascending: false }).limit(10)).data || [];
+export const buscarRegalos = (ctx) => traer(ctx, "para");
+export const regalosQueArme = (ctx) => traer(ctx, "de");
 
 // Rosa vista de frente: 4 capas de pétalos anchos que se pisan entre sí, de afuera hacia el centro (8 + 7 + 5 + 4 = 24)
 const CAPAS = [
