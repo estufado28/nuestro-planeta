@@ -15,6 +15,7 @@ import * as TL from "./tele.js";
 import * as NO from "./nosotros.js";
 import { ico, vestirSolo } from "./iconos.js";
 import * as RS from "./resumen.js";
+import * as LL from "./llamada.js";
 import { guardar, recuperar } from "./guardado.js";
 import * as MV from "./movimiento.js";
 import * as CI from "./cielo.js";
@@ -22,7 +23,7 @@ import { hojaMusica, tarjetaMusicaHTML, activarTarjetaMusica, compartirPorComand
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "np-sesion" },
   // la "última vez" tiene que llegar aunque la app se esté cerrando
-  global: { fetch: (u, o) => fetch(u, String(u).includes("/rpc/latir") ? { ...o, keepalive: true } : o) } });
+  global: { fetch: (u, o) => fetch(u, /\/rpc\/(latir|terminar_llamada)/.test(String(u)) ? { ...o, keepalive: true } : o) } });
 const app = document.getElementById("app");
 const $ = (s, el = document) => el.querySelector(s);
 const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -209,7 +210,7 @@ async function pantallaChat() {
       <button class="avatar" id="av" aria-label="Ver foto">${AVATAR[otroU]}</button>
       <div class="quien"><b>${NOMBRE[otroU]}</b><small id="estado"> </small></div>
       <button class="planeta-btn" id="contador" aria-label="Nuestro planeta"></button>
-      <button class="icono" id="b-gal" aria-label="Galería">${ico("galeria")}</button>
+      <button class="icono" id="b-llamar" aria-label="Llamar">${LL.ICONO}</button>
       <button class="icono" id="b-menu" aria-label="Ajustes">⋮</button>
     </header>
     <div class="tira" id="tira"><button id="cuenta" class="chip cuenta" hidden></button><button id="chip-resumen" class="chip chip-resumen" hidden></button><button id="chip-tele" class="chip tele-chip" hidden></button><button id="pregunta" class="chip pregunta" hidden></button>${banner && localStorage.getItem("np-banner") !== banner ? `<button class="chip banner" id="b-banner">${esc(banner)}</button>` : ""}</div>
@@ -219,10 +220,10 @@ async function pantallaChat() {
     <footer class="compositor" id="comp"></footer>
   </div>`);
   app.append(el);
-  $("#b-gal").onclick = pantallaGaleria;
   // el saludo de la fecha se va con un toque y no vuelve
   $("#b-banner")?.addEventListener("click", (e) => { localStorage.setItem("np-banner", banner); e.currentTarget.remove(); });
   $("#b-menu").onclick = hojaMenu;
+  $("#b-llamar").onclick = LL.llamar;
   $("#contador").onclick = pantallaLogros;
   $("#cuenta").onclick = () => G.hojaCuentas(ctxG(), pintarCuenta);
   $("#pregunta").onclick = abrirPregunta;
@@ -243,6 +244,7 @@ async function pantallaChat() {
   conectarTiempoReal();
   actualizarContador();
   reintentarPendientes();
+  LL.iniciar(ctxG()).catch(() => {});
   // entró tocando "Dar un abrazo" en el aviso
   const pedido = new URLSearchParams(location.search).get("abrazar");
   if (pedido) { history.replaceState(null, "", location.pathname); responderAbrazo(pedido); }
@@ -339,6 +341,7 @@ const soloEmoji = (t) => t && t.length <= 12 && /^(\p{Extended_Pictographic}|\p{
 function resumen(m) {
   if (!m) return "Mensaje";
   if (m.borrado) return "Mensaje eliminado";
+  if (m.tipo === "llamada") return LL.textoLlamada(m);
   return { foto: "📷 Foto", audio: "🎤 Audio", video: "🎬 Video", sticker: m.texto || "✨ Sticker", juego: m.texto || "🎮 Juego", musica: m.texto || "🎵 Canción", encuesta: `📊 ${m.texto || "Encuesta"}`, capsula: "💌 Cápsula del tiempo" }[m.tipo] || m.texto || "";
 }
 function nombreDe(id) { const p = perfiles.find((x) => x.id === id); return p ? NOMBRE[p.usuario] : ""; }
@@ -365,6 +368,9 @@ function nodoMensaje(m) {
     } else if (m.tipo === "encuesta") {
       clases += " es-encuesta";
       cont += G.tarjetaEncuestaHTML(m, ctxG());
+    } else if (m.tipo === "llamada") {
+      clases += " es-llamada";
+      cont += LL.tarjetaHTML(m);
     } else if (m.tipo === "capsula") {
       clases += " es-capsula";
       cont += G.tarjetaCapsulaHTML(m, ctxG());
@@ -419,6 +425,7 @@ function nodoMensaje(m) {
   if (m.tipo === "texto" && !m.borrado && !m._pend) EN.activarEnlace(b, m, { sb, tele: TL.elegir, guardar: (id, vista) => { const x = msgs.get(id); if (x) { const f = cercaDelFondo(); x.meta = { ...(x.meta || {}), vista }; refrescarNodo(id); if (f) abajo(true); } } });
   if (m.tipo === "encuesta" && !m.borrado) G.activarEncuesta(b, m, ctxG());
   if (m.tipo === "capsula" && !m.borrado) G.activarCapsula(b, m, ctxG());
+  if (m.tipo === "llamada") b.querySelector(".ll-tarjeta")?.addEventListener("click", (e) => { e.stopPropagation(); LL.llamar(); });
   b.querySelectorAll("img.media").forEach((img) => img.onclick = () => verMedia(img.src, "foto", m.meta?.capas, m.meta?.hd));
   const cita = b.querySelector(".cita");
   if (cita) cita.onclick = (e) => { e.stopPropagation(); const t = document.querySelector(`.fila[data-id="${cita.dataset.ir}"]`); t?.scrollIntoView({ behavior: "smooth", block: "center" }); };
@@ -895,8 +902,10 @@ function conectarTiempoReal() {
       otroEscribiendo = Date.now(); actualizarEstado();
       setTimeout(actualizarEstado, 3200);
     })
+    .on("postgres_changes", { event: "*", schema: "public", table: "llamadas" }, ({ new: n }) => LL.cambio(n))
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "senales" }, ({ new: n }) => LL.senal(n))
     .on("postgres_changes", { event: "*", schema: "public", table: "vales" }, () => NO.refrescarVales())
-    .subscribe(async (s) => { if (s !== "SUBSCRIBED") return; await presencia(); if (canal._ya) sincronizar(); canal._ya = true; });
+    .subscribe(async (s) => { if (s !== "SUBSCRIBED") return; await presencia(); if (canal._ya) { sincronizar(); LL.revisar().catch(() => {}); } canal._ya = true; });
 }
 
 function presencia() { if (!document.hidden) return canal?.track({ desde: Date.now(), late: true, tele: TL.mirando() }); }
@@ -911,7 +920,7 @@ function actualizarEstado() {
   if (conectado) { el.textContent = "en línea"; return; }
   if (otro.ultima_vez) {
     const d = new Date(otro.ultima_vez), dia = diaClave(d), hoy = diaClave(ahoraReal()) === dia, ayer = diaClave(ahoraReal() - 864e5) === dia;
-    el.textContent = `últ. vez ${hoy ? "hoy" : ayer ? "ayer" : d.toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: TZ })} a las ${horaDe(d)}`;
+    el.textContent = `últ. vez ${hoy ? "" : ayer ? "ayer " : d.toLocaleDateString("es-AR", { day: "numeric", month: "short", timeZone: TZ }) + " "}${horaDe(d)}`;
   } else el.textContent = "";
 }
 
@@ -936,7 +945,7 @@ const ahoraReal = () => Date.now() + desfaseHora;
 document.addEventListener("visibilitychange", async () => {
   if (!yo || !$("#lista")) return;
   if (document.hidden) { marcarUltimaVez(); canal?.untrack(); }
-  else { limpiarAvisos(); marcarUltimaVez(); presencia(); await Promise.all([sincronizar(), refrescarOtro()]); marcarLeidos(); }
+  else { limpiarAvisos(); marcarUltimaVez(); presencia(); LL.revisar().catch(() => {}); await Promise.all([sincronizar(), refrescarOtro()]); marcarLeidos(); }
 });
 setInterval(() => { if (!document.hidden && $("#lista")) marcarUltimaVez(); }, 25000);
 setInterval(() => { if (!document.hidden && $("#lista")) actualizarEstado(); }, 10000);
@@ -1138,7 +1147,7 @@ function hojaMimos() {
 }
 function hojaMas() {
   const grupos = [
-    ["Nosotros", [["mimos", "latido", "Mimos"], ["vales", "vale", "Vales"], ["dibujo", "dibujo", "Dibujito"], ["logros", "", "Planeta"]]],
+    ["Nosotros", [["mimos", "latido", "Mimos"], ["vales", "vale", "Vales"], ["dibujo", "dibujo", "Dibujito"], ["fotos", "galeria", "Fotos"]]],
     ["Diversión", [["tele", "tele", "El tele"], ["juegos", "juegos", "Juegos"], ["musica", "musica", "Música"], ["horoscopo", "horoscopo", "Horóscopo"]]],
     ["Recuerdos y planes", [["buscar", "buscar", "Buscar"], ["destacados", "destacados", "Destacados"], ["cielo", "cielo", "Cielo"], ["capsula", "capsula", "Cápsula"], ["cuenta", "cuenta", "Cuenta"], ["listas", "listas", "Listas"], ["encuesta", "encuesta", "Encuesta"], ["pregunta", "pregunta", "Pregunta"]]],
   ];
@@ -1147,6 +1156,7 @@ function hojaMas() {
     el.remove();
     const a = b.dataset.a;
     if (a === "mimos") hojaMimos();
+    if (a === "fotos") pantallaGaleria();
     if (a === "horoscopo") hojaHoroscopo();
     if (a === "vales") NO.pantallaVales(ctxG());
     if (a === "buscar") NO.pantallaBuscar(ctxG());
@@ -1238,6 +1248,7 @@ function ctxG() {
   return {
     sb, h, esc, toast, hoja, confirmar, vibrar, enviar, subir, comprimirImagen, urlFirmada, lluvia, yo,
     usuarioDe: (id) => perfiles.find((p) => p.id === id)?.usuario || "",
+    fotoDe: (u) => perfiles.find((p) => p.usuario === u)?.foto,
     nombreDe, resumen, idOtro: () => otro?.id,
     nombreOtro: () => (otro ? NOMBRE[otro.usuario] : yo.usuario === "nico" ? "Gianna" : "Nico"),
     refrescar: (id) => refrescarNodo(id),
@@ -1282,7 +1293,7 @@ async function responderAbrazo(id) {
   const m = msgs.get(id) || (await sb.from("mensajes").select("*").eq("id", id).maybeSingle()).data;
   if (m && !m.borrado && m.autor !== yo.id && m.meta?.abrazo) NO.darAbrazo(m, ctxG());
 }
-navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.abrazar && yo && $("#lista")) responderAbrazo(e.data.abrazar); });
+navigator.serviceWorker?.addEventListener("message", (e) => { if (e.data?.atender && yo && $("#lista")) LL.revisar(e.data.atender).catch(() => {}); if (e.data?.abrazar && yo && $("#lista")) responderAbrazo(e.data.abrazar); });
 
 // ================= Latido =================
 let ultimoLatido = 0;
@@ -1374,6 +1385,8 @@ function pantallaManual() {
     <p>En 😊 está la pestaña <b>GIFs</b>: stickers animados (como los de TikTok) y GIFs, con buscador.</p>
     <h4>🖼️ Galería</h4>
     <p>Arriba, 🖼️ muestra todas las fotos y videos ordenados por mes. Tocá una para verla grande y deslizá para pasar a la siguiente. Con <b>🗑️</b> en el visor, o con <b>Elegir</b> para marcar varias, borrás fotos para los dos. Cualquiera de los dos puede borrar cualquier foto o video; los mensajes de texto solo los borra quien los mandó.</p>
+    <h4>Llamadas</h4>
+    <p>Tocá el teléfono de arriba. Al otro le suena y le llega un aviso con el botón <b>Atender</b>. El <b>filtro de ruido</b> limpia tu micrófono en el celu y se cambia durante la llamada. Con <b>Chat</b> seguís escribiendo mientras hablan. Con auriculares de cable es como mejor se escucha.</p>
     <h4>🤗 Abrazos y vales</h4>
     <p><b>Mimos</b>: mantené apretada la boquita (o ➕ → Mimos) y elegí: pedir un abrazo sin explicar nada, dar uno, dos besos, un latido o un ${yo.usuario === "nico" ? "pisotón" : "sacudón"}. Cuando alguien pide un abrazo, al otro le llega un aviso especial con el dibujo y un botón para dárselo. Un toque corto en la boquita manda los dos besos directo. <b>➕ → Vales</b>: regalan mimos para usar cuando quieran, sin vencimiento.</p>
     <h4>🔎 Buscar</h4>
@@ -1435,7 +1448,7 @@ function pantallaManual() {
     <p>Algunos días, al abrir, aparece una tarjeta de <b>“un día como hoy”</b>: una foto o un mensaje de hace un mes, seis meses o un año.</p>
     <h4>⋮ Menú</h4>
     <p>Foto de perfil · Logros · ⭐ Destacados · 📝 Listas · Avisos (activar y probar) · Tema (automático o a mano) · Fondo · Cerrar sesión${yo.usuario === "nico" ? " · <b>Ver la bienvenida de Gianna</b> · <b>Fechas</b> (su cumple, cuando cargue el signo)" : ""}.</p>
-    <p>Arriba está la galería de fotos. El horóscopo de los dos está en ➕. Tocar la foto del otro la agranda.</p>
+    <p>La galería de fotos y el horóscopo de los dos están en ➕. Tocar la foto del otro la agranda.</p>
     <h4>🔔 Si no llegan los avisos</h4>
     <p>Menú ⋮ → <b>Activar avisos</b> y aceptar el permiso; después <b>Probar un aviso</b> y minimizar la app. Si la app se ve vieja, cerrala del todo y volvé a abrirla.</p>
   </div></div>`);

@@ -1181,3 +1181,37 @@ body[data-cielo=noche] .planeta-btn{background:color-mix(in srgb,var(--resalta) 
 .mimos{grid-template-columns:repeat(6,1fr)}.mimos button{grid-column:span 2;padding:12px 4px}.mimos button.grande{grid-column:span 3}
 .mimos .grande .ico{width:112px;height:112px}.mimos button:not(.grande) .ico{width:60px;height:60px}
 .ab-dibujo.solo{width:118px;height:118px}.ab-dibujo.solo img{object-fit:contain}
+
+/* ================= Llamadas ================= */
+#b-llamar svg,.llamada svg,.ll-barra svg,.ll-tarjeta svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#b-llamar{color:var(--texto);width:40px}
+.llamada{position:fixed;inset:0;z-index:97;display:flex;flex-direction:column;align-items:center;background:#5E1230;color:#fff;padding:calc(7vh + env(safe-area-inset-top)) 18px calc(26px + env(safe-area-inset-bottom));animation:fundido .25s both;user-select:none;-webkit-user-select:none}
+.llamada[hidden]{display:none}
+.ll-caras{display:flex;align-items:flex-end;justify-content:center;margin:auto 0 0;height:min(38vh,250px)}
+.ll-cara{display:grid;place-items:center;border-radius:50%;background:#FFD0DB;border:3px solid #141414;box-shadow:0 0 0 0 #FFD23F;transition:box-shadow .12s;overflow:hidden}
+.ll-cara:first-child{width:min(48vw,200px);height:min(48vw,200px)}.ll-cara:last-child{width:92px;height:92px;margin-left:-38px;background:#FFD23F}
+.ll-cara img{width:84%;height:84%;object-fit:contain}.ll-cara img.foto{width:100%;height:100%;object-fit:cover}
+.ll-cara.habla{box-shadow:0 0 0 7px #FFD23F}
+.llamada.suena .ll-cara:first-child{animation:llSuena 1.1s ease-in-out infinite}
+@keyframes llSuena{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,.75)}60%{box-shadow:0 0 0 26px rgba(255,210,63,0)}}
+.llamada h2{font-family:"Gaegu ABC","Mali",cursive;font-size:2.7rem;margin:22px 0 0;line-height:1.1}
+.ll-estado{margin:4px 0 auto;font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums;min-height:1.6em}
+.llamada[data-senal=media] .ll-estado::after{content:" · señal floja"}.llamada[data-senal=mala] .ll-estado::after{content:" · señal muy mala"}
+.ll-botones{display:flex;justify-content:center;gap:12px;width:100%;max-width:420px;margin-top:22px}
+.ll-botones button{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;font-weight:700;font-size:.86rem;min-width:0}
+.ll-botones button svg{width:62px;height:62px;padding:17px;border-radius:50%;background:rgba(255,255,255,.16)}
+.ll-botones button:active svg{transform:scale(.92)}
+.ll-botones [aria-pressed=true] svg{background:#fff;color:#5E1230}
+.ll-botones .rojo svg{background:#E5243B;transform:rotate(135deg)}.ll-botones .rojo:active svg{transform:rotate(135deg) scale(.92)}
+.ll-botones .verde svg{background:#1E9E5A;animation:llTiembla 1.1s infinite}
+@keyframes llTiembla{0%,60%,100%{transform:none}10%,30%,50%{transform:rotate(-12deg)}20%,40%{transform:rotate(12deg)}}
+.ll-barra{display:flex;align-items:center;gap:10px;margin:2px 8px 4px;padding:0 16px;min-height:46px;border-radius:999px;background:#17804A;color:#fff;font-size:.95rem;text-align:left}
+.ll-barra b{flex:1;font-variant-numeric:tabular-nums}.ll-barra span{text-decoration:underline;text-underline-offset:3px;font-weight:700}.ll-barra svg{width:20px;height:20px}
+.ll-barra.mudo b::after{content:" · silenciado"}
+.sobre-llamada{z-index:99}
+.ll-filtros button{flex-direction:column;align-items:flex-start;gap:1px}.ll-filtros small{color:var(--suave);font-weight:500}.ll-filtros .activo{outline:3px solid var(--boton)}
+.burbuja.es-llamada{padding:8px 12px 6px}
+.ll-tarjeta{display:flex;align-items:center;gap:12px;color:inherit;text-align:left;min-height:44px}.ll-tarjeta b{display:block;font-variant-numeric:tabular-nums}.ll-tarjeta small{text-decoration:underline;text-underline-offset:3px;opacity:.8}
+.ll-tarjeta svg{width:40px;height:40px;padding:9px;border-radius:50%;background:#17804A;color:#fff;flex:none}.ll-tarjeta.perdida svg{background:#C41F35}
+.mov-reducido .llamada *{animation:none!important}
+@media (max-height:560px){.ll-caras{height:auto}.ll-cara:first-child{width:110px;height:110px}.ll-cara:last-child{width:60px;height:60px;margin-left:-24px}.llamada h2{font-size:2rem;margin-top:8px}.llamada{padding-top:16px}}

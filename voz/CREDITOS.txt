@@ -1,0 +1,1 @@
+Filtros de voz: @sapphi-red/web-noise-suppressor 0.4.2 (MIT). RNNoise: xiph (BSD-3-Clause). GTCRN: Xiaobin-Rong (MIT).
